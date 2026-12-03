@@ -102,14 +102,6 @@ td b{font-weight:700}
 .chart .ct{font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
 .chart .ct span{color:var(--muted);font-weight:400}
 .chart canvas{flex:1;width:100%;min-height:0;display:block}
-#about{position:fixed;inset:0;background:rgba(5,12,16,.45);display:flex;justify-content:flex-end;z-index:5}
-#about .sheet{width:min(640px,100%);height:100%;overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:28px max(28px,env(safe-area-inset-right,0px)) 40px 28px}
-#about h3{font-size:22px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
-#about h4{font-size:15px;margin:22px 0 6px}
-#about p,#about li{font-size:15px;line-height:1.6}
-.eq{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:17px;background:var(--chip);border-radius:10px;padding:10px 14px;margin:8px 0;overflow-x:auto;white-space:nowrap}
-.eq i{font-style:italic}
-.close{position:sticky;top:0;float:right}
 .statechip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .statechip i{width:9px;height:9px;border-radius:3px;display:inline-block}
 .bad{color:var(--obs);font-weight:600}
@@ -161,7 +153,6 @@ td b{font-weight:700}
   <aside id="left" class="panel">
     <h1>TC-CBF Playground</h1>
     <p class="sub">Turning circle-based control barrier function with MPC for nonholonomic vehicles, solved live in your browser at 10&nbsp;Hz.</p>
-    <div class="row"><button class="btn" id="aboutBtn">How TC-CBF works</button></div>
 
     <h2>Vehicle</h2>
     <div class="seg" id="vehSeg" role="group" aria-label="Vehicle">
@@ -210,8 +201,8 @@ td b{font-weight:700}
     </div>
 
     <h2>Overlays</h2>
-    <label class="chk"><input type="checkbox" id="ovCircles" checked><span>Turning circles<small>Left/right circles of radius R = V / r<sub>max</sub>; red when that side is blocked</small></span></label>
-    <label class="chk"><input type="checkbox" id="ovRegions" checked><span>Restricted regions (h &lt; 0)<small>Where the barrier would be violated at the vehicle's current speed and course</small></span></label>
+    <label class="chk"><input type="checkbox" id="ovCircles" checked><span>Turning circles<small>Red when that side is blocked</small></span></label>
+    <label class="chk"><input type="checkbox" id="ovRegions" checked><span>Restricted regions (h &lt; 0)</span></label>
     <label class="chk"><input type="checkbox" id="ovPred" checked><span>MPC predicted trajectory</span></label>
     <label class="chk"><input type="checkbox" id="ovTrails" checked><span>Trails and labels</span></label>
   </aside>
@@ -233,8 +224,7 @@ td b{font-weight:700}
     <div class="row"><button class="btn" id="paperDefaults">Reset to paper settings</button></div>
 
     <h2>Run metrics</h2>
-    <div class="scroll"><table id="metrics"><thead><tr><th>Controller</th><th>t<sub>a</sub> s</th><th>e<sub>speed</sub></th><th>e<sub>cte</sub></th><th>min clr.</th></tr></thead><tbody></tbody></table></div>
-    <p class="note">t<sub>a</sub> arrival time, e<sub>speed</sub> mean |u − u<sub>r</sub>| in m/s, e<sub>cte</sub> mean cross-track error in m, min clr. smallest distance to the safety boundary o<sub>r</sub> + R<sub>s</sub> in m. Best value in bold.</p>
+    <div class="scroll"><table id="metrics"><thead><tr><th>Controller</th><th>Arrival s</th><th>Speed err.</th><th>Track err.</th><th>Min clr.</th></tr></thead><tbody></tbody></table></div>
   </aside>
 
   <section id="plots" class="panel" aria-label="Time histories">
@@ -244,55 +234,6 @@ td b{font-weight:700}
     <div class="chart"><div class="ct">Yaw rate r <span>rad/s</span></div><canvas id="cR"></canvas></div>
   </section>
 
-  <div id="about" hidden>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
-      <button class="btn close" id="aboutClose">Close</button>
-      <h3 id="aboutTitle">Turning Circle-based Control Barrier Function for Efficient Collision Avoidance in Nonholonomic Vehicles</h3>
-      <p style="color:var(--muted);margin:0">Changyu Lee, Kiyong Park, Jinwhan Kim · KAIST Mechanical Engineering</p>
-      <p>Euclidean-distance CBFs look only at the closest distance to an obstacle and ignore the vehicle's heading. For a nonholonomic vehicle that cannot slide sideways, this marks safe water as dangerous and forces needless braking or hard turns. TC-CBF instead asks whether the vehicle could still escape by turning: it draws the two turning circles set by the current speed, heading and maximum turn rate, and keeps at least one of them clear of the obstacle.</p>
-
-      <h4>Turning circles</h4>
-      <div class="eq">R = <i>u</i> / <i>r</i><sub>max</sub>, &nbsp; (<i>x</i><sub>tr</sub>, <i>y</i><sub>tr</sub>) = (<i>x</i> + R cos(ψ − π/2), <i>y</i> + R sin(ψ − π/2)), &nbsp; (<i>x</i><sub>tl</sub>, <i>y</i><sub>tl</sub>) = (<i>x</i> + R cos(ψ + π/2), <i>y</i> + R sin(ψ + π/2))</div>
-      <h4>Barrier</h4>
-      <div class="eq"><i>h</i><sub>tr</sub> = <i>d</i><sub>r</sub> − (<i>o</i><sub>r</sub> + <i>R</i><sub>s</sub> + R), &nbsp; <i>h</i><sub>tl</sub> = <i>d</i><sub>l</sub> − (<i>o</i><sub>r</sub> + <i>R</i><sub>s</sub> + R)</div>
-      <div class="eq"><i>h</i><sub>t</sub> = max(<i>h</i><sub>tr</sub>, <i>h</i><sub>tl</sub>) ≈ (1/<i>k</i>) ln((e<sup><i>k h</i><sub>tr</sub></sup> + e<sup><i>k h</i><sub>tl</sub></sup>)/2)</div>
-      <p>If the smooth max is non-negative, the two side barriers can never be negative at the same time, so one escape turn always stays open. For the ASV the same construction uses speed over ground V and course over ground ψ<sub>w</sub> = ψ + β.</p>
-      <h4>MPC-TCCBF</h4>
-      <div class="eq">min Σ ‖x<sub>i</sub> − r<sub>i</sub>‖²<sub>Q</sub> + ‖u<sub>i</sub>‖²<sub>R</sub> + ‖Δu<sub>i</sub>‖²<sub>R<sub>d</sub></sub> + ‖x<sub>N</sub> − r<sub>N</sub>‖²<sub>P</sub> &nbsp; s.t. &nbsp; <i>h</i><sub>t</sub>(x<sub>i+1</sub>) ≥ (1 − α<sub>t</sub>) <i>h</i><sub>t</sub>(x<sub>i</sub>)</div>
-      <h4>Baseline: ED-CBF</h4>
-      <div class="eq"><i>h</i> = ‖p − o‖ − (<i>o</i><sub>r</sub> + <i>R</i><sub>s</sub>), &nbsp; <i>h</i><sub>e</sub> = ḣ + α<i>h</i>, &nbsp; <i>h</i><sub>e</sub>(x<sub>i+1</sub>) ≥ (1 − α<sub>e</sub>) <i>h</i><sub>e</sub>(x<sub>i</sub>)</div>
-      <p>h<sub>e</sub> is effectively a cap on the speed toward the obstacle, so the vehicle must brake whenever turning alone cannot meet it. Its restricted region is widest across the vehicle's heading, exactly where a turning vehicle wants to pass.</p>
-
-      <h4>Results reported in the paper</h4>
-      <div class="scroll"><table>
-        <thead><tr><th>Scenario</th><th>Controller</th><th>t<sub>a</sub> s</th><th>e<sub>speed</sub></th><th>e<sub>cte</sub></th></tr></thead>
-        <tbody>
-          <tr><td colspan="5" style="text-align:left;font-weight:600;padding-top:10px">Unicycle simulation</td></tr>
-          <tr><td>Static</td><td>MPC-EDCBF</td><td>21.6</td><td>0.088</td><td>1.273</td></tr>
-          <tr><td></td><td>MPC-TCCBF</td><td><b>20.4</b></td><td><b>0.005</b></td><td><b>0.962</b></td></tr>
-          <tr><td>Head-on</td><td>MPC-EDCBF</td><td>26.9</td><td>0.107</td><td>0.889</td></tr>
-          <tr><td></td><td>MPC-TCCBF</td><td><b>25.5</b></td><td><b>0.019</b></td><td><b>0.659</b></td></tr>
-          <tr><td>Overtaking</td><td>MPC-EDCBF</td><td>21.3</td><td>0.087</td><td>0.916</td></tr>
-          <tr><td></td><td>MPC-TCCBF</td><td><b>20.1</b></td><td><b>0.002</b></td><td><b>0.450</b></td></tr>
-          <tr><td colspan="5" style="text-align:left;font-weight:600;padding-top:10px">Heron ASV experiments</td></tr>
-          <tr><td>Static</td><td>MPC-EDCBF</td><td>45.4</td><td>0.124</td><td>1.765</td></tr>
-          <tr><td></td><td>MPC-TCCBF</td><td><b>41.0</b></td><td><b>0.040</b></td><td><b>1.623</b></td></tr>
-          <tr><td>Head-on</td><td>MPC-EDCBF</td><td>42.2</td><td>0.097</td><td>2.014</td></tr>
-          <tr><td></td><td>MPC-TCCBF</td><td><b>38.8</b></td><td><b>0.051</b></td><td><b>1.453</b></td></tr>
-          <tr><td>Overtaking</td><td>MPC-EDCBF</td><td>46.8</td><td>0.133</td><td>2.113</td></tr>
-          <tr><td></td><td>MPC-TCCBF</td><td><b>40.7</b></td><td><b>0.063</b></td><td><b>1.776</b></td></tr>
-        </tbody></table></div>
-
-      <h4>What runs on this page</h4>
-      <ul>
-        <li>Unicycle UGV: x = [x, y, ψ, u], inputs [r, a]; paper weights Q = diag(0, 2, 25, 100), R = diag(50, 50), R<sub>d</sub> = diag(5, 5), N = 10, u<sub>r</sub> = 2 m/s.</li>
-        <li>Heron ASV: Fossen 3-DOF model with the identified Heron coefficients, differential thrusters F<sub>l</sub>, F<sub>r</sub> ∈ [−8, 25] N, N = 20, u<sub>r</sub> = 0.9 m/s, r<sub>max</sub> = 0.2, α = 1, α<sub>t</sub> = 0.02, α<sub>e</sub> = 0.015.</li>
-        <li>Solver: single-shooting nonlinear MPC, Gauss–Newton with Levenberg–Marquardt damping and projected input bounds, RK4 at 0.1 s. Barrier constraints are softened with a quadratic penalty (ρ = 10<sup>5</sup>), as the acados implementation used slack weights.</li>
-        <li>Obstacles astern whose range is opening are dropped from the constraint set, as in the paper's overtaking code.</li>
-      </ul>
-      <p style="color:var(--muted)">The browser solver is not acados and the Heron thrust-rate weight is retuned, so the live table reproduces the paper's trend rather than its exact numbers.</p>
-    </div>
-  </div>
   <div hidden id="sw"><i data-k="TC" style="color:var(--tc)"></i><i data-k="ED" style="color:var(--ed)"></i><i data-k="DC" style="color:var(--dc)"></i><i data-k="ink" style="color:var(--ink)"></i><i data-k="muted" style="color:var(--muted)"></i><i data-k="line" style="color:var(--line)"></i><i data-k="obs" style="color:var(--obs)"></i></div>
 </div>
 
@@ -1152,12 +1093,8 @@ $$('#right .ctrl input').forEach(inp => inp.addEventListener('change', () => {
 }));
 const ovMap = { ovCircles: 'circles', ovRegions: 'regions', ovPred: 'pred', ovTrails: 'trails' };
 for (const [id, k] of Object.entries(ovMap)) $('#' + id).addEventListener('change', e => { S.ov[k] = e.target.checked; });
-$('#aboutBtn').addEventListener('click', () => { $('#about').hidden = false; $('#aboutClose').focus(); });
-$('#aboutClose').addEventListener('click', () => { $('#about').hidden = true; });
-$('#about').addEventListener('click', e => { if (e.target.id === 'about') $('#about').hidden = true; });
 window.addEventListener('keydown', e => {
   if (e.target.matches('input, textarea')) return;
-  if (e.key === 'Escape') $('#about').hidden = true;
   if (e.key === ' ') { e.preventDefault(); S.playing = !S.playing; syncLeft(); }
   if (e.key === 'r' || e.key === 'R') { build(false); }
 });

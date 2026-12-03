@@ -247,17 +247,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 .sw-lbl::after { inset: 4px 3px; border-radius: 6px; background: rgba(255, 255, 255, 0.7); }
 .sw-grid::after { background-image: linear-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.5) 1px, transparent 1px); background-size: 8px 8px; }
 
-/* ---------- method ---------- */
-.method p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.55; }
-.method p:first-of-type { margin-top: 0; }
-.method .eq { font: 14px/1.6 var(--mono); padding: 8px 10px; background: var(--tint); border-radius: 7px; overflow-x: auto; white-space: nowrap; }
-.diagram { width: 100%; height: auto; margin-top: 12px; display: block; }
-.diagram .dlab text { font: italic 14px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
-.diagram .dlab .dsmall { font: 13px var(--sans); fill: var(--muted); font-style: normal; }
-table.rules { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-table.rules th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
-table.rules td { padding: 5px 6px; border-bottom: 1px solid var(--rule); }
-
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
   .top { flex-wrap: wrap; }

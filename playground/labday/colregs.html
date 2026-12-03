@@ -1,13 +1,16 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>바다 위 교통 규칙 체험 · SAIL 랩 데이</title>
-<meta name="description" content="학부생 체험용 COLREGs TC-CBF 데모: 해상 교통 규칙에 따라 배가 오른쪽으로 피하는 과정을 안전 필터를 켜고 끄며 직접 비교해 봅니다.">
+<meta name="description" content="학부생 체험용 COLREGs TC-CBF 데모: 복잡한 통항로를 끝없이 도는 내 배가 해상 교통 규칙에 따라 오른쪽으로 피하는 과정을 안전 필터를 켜고 끄며 비교해 봅니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script>/* shown inside the two-up page: embed layout, and 1x pixels so two 3D scenes stay light on the GPU */
+if (window.self !== window.top) { document.documentElement.classList.add('embed'); try { Object.defineProperty(window, 'devicePixelRatio', { get: () => 1 }); } catch (e) { /* keep the real ratio */ } }
+</script>
 <link rel="stylesheet" href="labday.css">
 <style>
 /* the COLREGs 3D scene (../colregs/js/scene.js): its canvas and ship tags */
@@ -23,133 +26,94 @@
 .tag .enc{padding:1px 7px;border-radius:999px;font-size:12.5px;font-weight:500;background:rgba(255,255,255,.12)}
 .tag .enc.on{box-shadow:inset 0 0 0 1.5px #2fd47f}
 .glerr{position:absolute;inset:auto 12px 80px;z-index:6;padding:10px 14px;border-radius:12px;background:rgba(60,10,14,.92);border:1px solid rgba(239,68,68,.7)}
+
+/* this page: the scene takes the full width. The settings card (safety filter, ship density) is the
+   shared .ui-card from labday.css, top right as on the MMMPC page; the route map is a .ui-panel, top left. */
+.layout{grid-template-columns:minmax(0,1fr)}
+/* only the lap progress is left of the play bar: a thin strip along the bottom edge of the scene */
+.hud-play{left:0;right:0;bottom:0;padding:0;border:0;border-radius:0;background:transparent!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+.hud-play .progress{height:4px;border-radius:0}
+.hud-legend{bottom:16px}
+/* γ only acts through the filter: dimmed (still usable) while it is off */
+.ui-card.filter-off [data-needs-filter]{opacity:.45}
+
+/* whole route, top left of the scene */
+.hud-map{top:12px;left:12px;width:280px;padding:14px 16px 14px;pointer-events:none}
+.map-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:1.15rem;margin-bottom:8px;color:var(--text)}
+.map-h b{font-weight:700}
+.map-h span{color:var(--accent);font:700 .95rem var(--mono)}
+.hud-map canvas{display:block;width:100%;aspect-ratio:5/4}
+
+@media (max-width:720px){
+  .hud-map{top:8px;left:8px;width:150px;padding:7px 8px 8px;border-radius:12px}
+  .map-h{font-size:.82rem;margin-bottom:3px}
+  .map-h span{display:none}
+  .hud-play{position:absolute;border:0;background:transparent}
+}
+
+/* bright colours (the only theme on this page) */
+html[data-theme=light]{color-scheme:light;--bg:#eef3f8;--panel:#ffffff;--panel2:#f4f7fb;--line:rgba(15,23,42,.14);--text:#0f1b2d;--muted:#56667c;--accent:#0284c7;--sel:#ea580c;--stbd:#16a34a}
+html[data-theme=light] .scene{background:#dce9f1}
+html[data-theme=light] .view{background:#cfe1ec}
+html[data-theme=light] .hud{background:rgba(255,255,255,.9)}
+html[data-theme=light] .hud-legend{color:#2b3a4f}
+html[data-theme=light] .btn{background:#fff}
+html[data-theme=light] .progress{background:rgba(15,23,42,.1)}
+html[data-theme=light] .toast{background:rgba(236,253,245,.96);border-color:rgba(22,163,74,.5);color:#14532d}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top">
     <a class="brand" href="../../index.html">SAIL<small>랩 데이 체험</small></a>
-    <nav class="demos" aria-label="체험 데모">
-      <a href="mmmpc.html">① 어느 쪽으로 피할까? <small>MMMPC</small></a>
-      <a href="colregs.html" aria-current="page">② 바다 위 교통 규칙 <small>COLREGs</small></a>
-    </nav>
     <a class="full" href="../colregs/index.html" target="_blank" rel="noopener">연구용 전체 버전 ↗</a>
   </header>
 
   <main class="layout">
     <section>
-      <div class="intro">
-        <h1>바다 위에도 교통 규칙이 있어요</h1>
-        <p>배끼리 마주치면 국제 해상 충돌 예방 규칙(<b>COLREGs</b>)에 따라 <b>피해야 할 배</b>와 <b>그대로 갈 배</b>가 정해지고, 피할 때는 <b>오른쪽(우현)</b>으로 돌아갑니다. 주황색 <b>내 배</b>에는 TC-CBF 안전 필터가 들어 있어서, 언제든 오른쪽으로 돌아 피할 수 있는 여유를 지켜 줍니다.</p>
-      </div>
       <div class="scene">
         <div class="view scene-h" id="view">
           <div class="labels" id="labels" aria-hidden="true"></div>
 
-          <div class="hud hud-status" aria-live="polite">
-            <span class="pill" id="sPill" data-s="clear">항로를 따라가는 중</span>
-            <span class="sub">가장 가까운 배 <b id="sSep">—</b> · 지금까지 최소 <b id="sMin">—</b></span>
-            <span class="sub">경과 시간 <b id="sTime">0분</b> · 안전 구역 겹침 <b id="sBreach">0</b>회</span>
+          <div class="hud ui-panel hud-map" aria-label="전체 항로">
+            <div class="map-h"><b>전체 항로</b><span id="mapLap">1바퀴째</span></div>
+            <canvas id="map" role="img" aria-label="순환 항로, 내 배와 주변 배의 위치"></canvas>
           </div>
-          <div class="hud hud-view" role="group" aria-label="보는 방향">
-            <button type="button" data-cam="chase">따라가기</button>
-            <button type="button" data-cam="top">위에서</button>
-            <button type="button" data-cam="overview">전체</button>
-            <button type="button" data-cam="bridge">조타실</button>
-          </div>
-          <div class="hud tool-tip" id="toolTip" hidden></div>
           <div class="hud hud-legend">
-            <span><i class="lg ring" style="border-color:var(--stbd)"></i>내 배의 오른쪽 선회원</span>
-            <span><i class="lg dash" style="border-color:#7cc0ea"></i>선회원이 들어가면 안 되는 영역</span>
             <span><i class="lg" style="background:var(--sel)"></i>필터가 예측한 내 배의 항로</span>
             <span><i class="lg dash" style="border-color:#c4ccd3"></i>필터가 없을 때의 항로</span>
           </div>
           <div class="toast" id="toast" hidden></div>
           <div class="glerr" id="glError" hidden><b>이 브라우저에서는 3D 화면을 열 수 없습니다.</b> WebGL을 켜거나 다른 브라우저를 사용해 주세요.</div>
         </div>
-        <div class="hud hud-play">
-          <button type="button" class="btn play" id="btnPlay">▶ 재생</button>
-          <button type="button" class="btn" id="btnReset">↺ 처음부터</button>
-          <button type="button" class="btn" id="btnRandom" hidden>새 교통 상황</button>
-          <div class="speeds" role="group" aria-label="속도"><span>속도</span>
-            <button type="button" data-speed="30">느리게</button>
-            <button type="button" data-speed="60">보통</button>
-            <button type="button" data-speed="120">빠르게</button>
+        <div class="hud ui-card" role="group" aria-label="시뮬레이션 설정">
+          <div class="ui-row">
+            <div class="ui-head" id="filterLabel"><span>안전 필터</span></div>
+            <div class="ui-seg" role="group" aria-labelledby="filterLabel">
+              <button type="button" data-filter="on">켜기<small>TC-CBF</small></button>
+              <button type="button" data-filter="off" class="off">끄기<small>항로만 따라가기</small></button>
+            </div>
           </div>
+          <div class="ui-row" data-needs-filter>
+            <label class="ui-head" for="gam"><span>CBF γ</span><output id="gamVal" for="gam">0.010</output></label>
+            <input type="range" class="ui-range" id="gam" min="0" max="10" step="1" value="4" aria-label="CBF 감쇠율 감마: 작을수록 일찍 피함">
+            <div class="ui-scale" aria-hidden="true"><span>일찍 피함</span><span>늦게 피함</span></div>
+          </div>
+          <div class="ui-row">
+            <label class="ui-head" for="dens"><span>선박 밀도</span><output id="densVal" for="dens">10척</output></label>
+            <input type="range" class="ui-range" id="dens" min="4" max="16" step="2" value="10" aria-label="선박 밀도: 내 배 주변에 둘 배의 수">
+            <div class="ui-scale" aria-hidden="true"><span>한산</span><span>붐빔</span></div>
+          </div>
+        </div>
+        <div class="hud hud-play">
           <div class="progress" aria-hidden="true"><i id="prog"></i></div>
         </div>
       </div>
     </section>
-
-    <aside class="side">
-      <section class="card">
-        <h2><span class="num">1</span>상황 고르기</h2>
-        <div class="scen" id="scen" role="group" aria-label="상황"></div>
-      </section>
-
-      <section class="card">
-        <h2><span class="num">2</span>안전 필터 켜고 끄기</h2>
-        <div class="seg" role="group" aria-label="안전 필터">
-          <button type="button" data-filter="on">켜기<small>TC-CBF 안전 필터</small></button>
-          <button type="button" data-filter="off" class="off">끄기<small>항로만 따라가기</small></button>
-        </div>
-        <p class="note" id="filterNote"></p>
-      </section>
-
-      <section class="card">
-        <h2><span class="num">3</span>직접 바꿔 보기</h2>
-        <div class="seg" role="group" aria-label="도구">
-          <button type="button" data-tool="inspect">둘러보기</button>
-          <button type="button" data-tool="add">배 추가</button>
-          <button type="button" data-tool="remove">배 삭제</button>
-        </div>
-        <p class="note tool-note" id="toolNote"></p>
-        <div class="chips" id="toggles" aria-label="화면 표시"></div>
-      </section>
-
-      <section class="card mission">
-        <h2>도전 과제</h2>
-        <ol>
-          <li><b>정면 마주침</b>에서 안전 필터를 <b>끄고</b> 재생해 보세요. 두 배는 어떻게 되나요?</li>
-          <li>필터를 다시 <b>켜고</b> 처음부터 보세요. 내 배는 어느 쪽으로 돌았나요?</li>
-          <li><b>왼쪽에서 오는 배</b>를 고르세요. 이번에는 누가 피하나요?</li>
-          <li><b>빈 바다</b>에서 <b>배 추가</b>로 직접 위험한 상황을 만들어 보세요.</li>
-          <li><b>조타실</b> 시점으로 바꿔 선장의 눈으로 보세요.</li>
-        </ol>
-      </section>
-
-      <details class="card how">
-        <summary>어떻게 동작하나요?</summary>
-        <p><b>누가 피할까? 바다의 교통 규칙</b></p>
-        <table>
-          <thead><tr><th>상황</th><th>누가 피하나요?</th></tr></thead>
-          <tbody>
-            <tr><td>정면으로 마주침</td><td>둘 다 오른쪽으로</td></tr>
-            <tr><td>상대 배가 내 오른쪽에서 옴</td><td>내가 피함</td></tr>
-            <tr><td>상대 배가 내 왼쪽에서 옴</td><td>상대가 피하고, 나는 그대로</td></tr>
-            <tr><td>내가 앞지름</td><td>앞지르는 내가 피함</td></tr>
-          </tbody>
-        </table>
-        <svg viewBox="0 0 320 150" role="img" aria-label="내 배와 오른쪽 선회원, 상대 배 주위의 금지 영역">
-          <circle cx="80" cy="95" r="38" fill="none" stroke="#2fd47f" stroke-width="2.6"/>
-          <circle cx="80" cy="95" r="3" fill="#2fd47f"/>
-          <path d="M60 52 L92 52 L102 57 L92 62 L60 62 Z" fill="#e45c00"/>
-          <line x1="80" y1="57" x2="80" y2="95" stroke="#2fd47f" stroke-width="1.4" stroke-dasharray="3 3"/>
-          <circle cx="240" cy="80" r="56" fill="rgba(124,192,234,.08)" stroke="#7cc0ea" stroke-width="1.6" stroke-dasharray="6 4"/>
-          <path d="M258 75 L232 75 L222 80 L232 85 L258 85 Z" fill="#4b8bbf"/>
-          <text x="40" y="146" fill="#86efac" font-size="12">오른쪽 선회원</text>
-          <text x="196" y="146" fill="#9fb0c6" font-size="12">들어가면 안 되는 영역</text>
-          <text x="56" y="42" fill="#ffb066" font-size="12">내 배</text>
-        </svg>
-        <p><b>오른쪽 선회원</b>은 내 배가 오른쪽으로 최대한 꺾었을 때 그리는 원입니다. 이 원이 피해야 할 배 주위의 영역에 들어가지 않으면, 내 배는 <b>언제든 오른쪽으로 돌아서 피할 수 있습니다</b>.</p>
-        <p><b>안전 필터</b>는 항로를 따라가려는 명령을 매 순간 검사해서, 원이 영역에 들어갈 것 같으면 <b>필요한 만큼만</b> 키(방향)와 속도를 고칩니다. 이 필터를 TC-CBF(선회원 기반 제어장벽함수)라고 부릅니다.</p>
-      </details>
-
-      <p class="paper">관련 논문 · <b>Efficient COLREGs-Compliant Collision Avoidance using Turning Circle-based Control Barrier Function</b>, Changyu Lee, Jinwook Park, Jinwhan Kim · Mechatronics 2026 (IFAC World Congress 2026)</p>
-    </aside>
   </main>
 </div>
 
+<script src="labday-ui.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js"></script>
@@ -161,219 +125,348 @@
 <script src="../colregs/js/core.js"></script>
 <script src="../colregs/js/scene.js"></script>
 <script>
-/* Lab-day UI for the COLREGs TC-CBF playground: scenario, filter on/off, add ships; no tuning. */
+/* Lab-day COLREGs demo: the own ship sails a closed patrol loop forever while constant-velocity
+   traffic is generated ahead of it (head-on, crossing from starboard, overtaking, two-ship
+   encounters, passing ships outside the loop) and removed once it is past. Only the safety filter
+   can be switched; the simulation always runs. */
 (function () {
 'use strict';
 const TC = window.TC;
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
-const m0 = v => (isFinite(v) ? Math.round(v).toLocaleString('ko-KR') : '—');
-const dist = v => (!isFinite(v) ? '—' : v >= 1000 ? (v / 1000).toFixed(1) + ' km' : m0(v) + ' m');
-const mins = t => (t < 60 ? `${m0(t)}초` : `${Math.floor(t / 60)}분`);
+const TAU = 2 * Math.PI;
 const colorFor = i => (i < TC.PAPER_COLORS.length ? TC.PAPER_COLORS[i] : TC.EXTRA_COLORS[(i - TC.PAPER_COLORS.length) % TC.EXTRA_COLORS.length]);
 
 // Korean encounter labels on the ship tags (the rules in TC.ENC are unchanged)
 const KO = { none: ['위험 없음', ''], ho: ['정면', '피함'], ot: ['앞지름', '피함'], gw: ['횡단', '피함'], so: ['횡단', '그대로'], on: ['앞지름 당함', '그대로'] };
 TC.ENC.forEach(E => { const k = KO[E.key]; if (k) { E.label = k[0]; E.role = k[1]; } });
 
-const SCEN = [
-  ['head-on', '정면 마주침', '둘 다 오른쪽으로 (규칙 14)'],
-  ['crossing', '오른쪽에서 오는 배', '내가 피해요 (규칙 15)'],
-  ['stand-on', '왼쪽에서 오는 배', '상대가 피해요 (규칙 17)'],
-  ['overtaking', '앞지르기', '앞지르는 배가 피해요 (규칙 13)'],
-  ['paper', '복잡한 바다', '배 7척 · 논문 시나리오'],
-  ['random', '무작위 교통', '매번 새로운 상황'],
-  ['sandbox', '빈 바다', '배를 직접 놓아 보세요'],
-];
-const TOGGLES = [['circles', '선회원', ['circles', 'barriers']], ['plan', '예측 항로', ['plan']], ['nominal', '필터 없을 때 항로', ['nominal']], ['fan', '돌 수 있는 방향', ['fan']]];
+/* ---------- the patrol loop (metres, x east, y north), sailed anticlockwise ---------- */
+const ROUTE = [[0, 0], [18000, 0], [30000, 8000], [30000, 22000], [16000, 30000], [-2000, 26000], [-10000, 12000]];
+const LEGS = [];
+let LOOP = 0;
+ROUTE.forEach((p, i) => {
+  const q = ROUTE[(i + 1) % ROUTE.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy);
+  LEGS.push({ p, q, len, ex: dx / len, ey: dy / len, psi: Math.atan2(dy, dx), s0: LOOP });
+  LOOP += len;
+});
+function routeAt(s) {   // point and course at arc length s along the loop
+  s = ((s % LOOP) + LOOP) % LOOP;
+  const l = LEGS.find(g => s < g.s0 + g.len) || LEGS[LEGS.length - 1], d = s - l.s0;
+  return { x: l.p[0] + l.ex * d, y: l.p[1] + l.ey * d, psi: l.psi };
+}
+const V_OWN = 5;            // m/s
+const SWITCH = 900;         // turn onto the next leg this far before the corner
+// ship density = how many traffic ships to keep around the own ship (the 선박 밀도 slider, 4–16);
+// it also scales the spacing of encounters along the loop and how often a passing ship is added
+const densGap = () => Math.min(2.5, Math.max(0.6, 10 / ui.density));
+const LEAD = 15000;         // encounters are placed up to this far ahead along the loop, so upcoming ships are visible early
+const HOME = { cx: 10000, cy: 15000, dist: 4600 };   // the "전체" camera frames the whole loop
+const SHIP_SCALE = 0.26;    // hulls drawn ~180 m long (medium ship) rather than 700 m
+const TRAFFIC_SEP = 1300;   // two traffic ships never pass closer than this (their 500 m zones stay apart)
+const TRAFFIC_T = 14400;    // over the next 4 h, longer than any traffic ship stays on the map
 
 const P = TC.defaults();
+// γ, the CBF decay rate in ḣ + γh ≥ −s (paper 0.03), is on a slider (its label 0.010 in the HTML matches
+// this default): smaller reacts earlier and keeps more room, larger stays nearer the route but lets
+// the safety zones touch more often in this traffic. k, the turning-circle coefficient in
+// R = k·u/r_max (paper 10), is fixed: R = 500 m at 5 m/s. γ = 0.01, k = 5 kept overlaps as rare as
+// γ = 0.005, k = 10 while straying about half as far from the loop.
+const GAMMAS = [0.002, 0.003, 0.005, 0.007, 0.01, 0.015, 0.02, 0.03, 0.05, 0.07, 0.1];
+P.gamma = 0.01;
+P.kTurn = 5;
+P.absBearing = false;   // the own ship changes course around the loop, so COLREGs sectors use the relative bearing
+// The other ships hold course and speed, so nobody else gives way: like a stand-on vessel under
+// Rule 17(b), the own ship keeps its starboard turning circle clear of every ship on a risky course
+// (not only those it must give way to), and only of ships forward of the beam (paper code).
+P.sideRule = 'all';
 const sim = new TC.Sim(P);
-const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ui = {
-  sc: null, defs: [], playing: false, finished: false, speed: 60, acc: 0, tool: 'inspect', selected: null, cam: 'chase',
-  show: { circles: true, barriers: true, zones: true, fan: false, plan: true, nominal: true, trails: true, wakes: true, vectors: false, ring: false, labels: true, grid: true },
-  horizon: 1200, randomN: 6, seed: 7, newSpeed: 3,
-  pred: null, nom: null, predDirty: true, lastPred: 0, predCost: 0, tTrail: 0, tStatus: 0,
+  playing: true, speed: 120, acc: 0, cam: 'top', seed: 20261204, density: 10,   // always running: fast playback, top view that follows the own ship
+  show: { circles: false, barriers: false, zones: true, fan: false, plan: true, nominal: true, trails: true, wakes: true, vectors: false, ring: false, labels: false, grid: true },   // no ship name tags
+  horizon: 1200, pred: null, nom: null, predDirty: true, lastPred: 0, predCost: 0, tTrail: 0, tStatus: 0, tMap: 0, tToast: 0,
 };
-let world;
+let world, ex;
+
+/* ---------- traffic generator ---------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function spawnTraffic(x, y, hdg, v) {
+  const o = sim.own, vx0 = v * Math.cos(hdg), vy0 = v * Math.sin(hdg);
+  for (const s of sim.ships) {
+    if (Math.hypot(s.state[0] - x, s.state[1] - y) < 2600) return false;   // keep clear of other ships
+    if (s.own) continue;
+    // traffic holds course and speed, so its closest approach to every other traffic ship is known
+    // in advance: reject a new ship whose straight track would bring it near one already out there
+    const rx = x - s.state[0], ry = y - s.state[1];
+    const rvx = vx0 - s.state[3] * Math.cos(s.state[2]), rvy = vy0 - s.state[3] * Math.sin(s.state[2]);
+    const vv = rvx * rvx + rvy * rvy, t = vv < 1e-9 ? 0 : Math.max(0, -(rx * rvx + ry * rvy) / vv);
+    if (t < TRAFFIC_T && Math.hypot(rx + rvx * t, ry + rvy * t) < TRAFFIC_SEP) return false;
+  }
+  if (o) {   // never start a ship that is already far away and opening
+    const dx = x - o.state[0], dy = y - o.state[1];
+    const vx = v * Math.cos(hdg) - o.state[3] * Math.cos(o.state[2]), vy = v * Math.sin(hdg) - o.state[3] * Math.sin(o.state[2]);
+    if (Math.hypot(dx, dy) > 9000 && dx * vx + dy * vy > 0) return false;
+  }
+  const uid = sim.nextId, n = ++ex.nShip;
+  sim.spawn({ name: `배 ${n}`, short: `배${n}`, uid, color: colorFor(uid - 1), vd: Math.round(v * 10) / 10,
+    wp: [[x, y], [x + 80000 * Math.cos(hdg), y + 80000 * Math.sin(hdg)]] });
+  return true;
+}
+// one ship that meets the own ship near arc length sMeet, with the given COLREGs geometry; when its
+// track would cross another traffic ship's, retry with a new speed and course a little further on
+function encounterShip(kind, sMeet) {
+  const r = ex.rnd;
+  for (let k = 0; k < 5; k++) {
+    const s = sMeet + k * 600, meet = routeAt(s), tc = (s - ex.s) / V_OWN;
+    let hdg, v;
+    if (kind === 'ho') { hdg = meet.psi + Math.PI + (r() - 0.5) * 0.24; v = 3 + 1.5 * r(); }              // head-on (Rule 14)
+    else if (kind === 'gw') { hdg = meet.psi + Math.PI / 2 + (r() - 0.5) * 0.7; v = 2.5 + 1.5 * r(); }   // from starboard: own gives way (15)
+    else { hdg = meet.psi + (r() - 0.5) * 0.1; v = 1.2 + r(); }                                         // slower ship ahead: overtaking (13)
+    const off = (r() - 0.5) * 300;
+    const mx = meet.x - Math.sin(meet.psi) * off, my = meet.y + Math.cos(meet.psi) * off;
+    if (spawnTraffic(mx - v * Math.cos(hdg) * tc, my - v * Math.sin(hdg) * tc, hdg, v)) return true;
+  }
+  return false;
+}
+// the next encounter on the schedule: ships that reach the loop at arc length sMeet when the own ship does
+function spawnEncounter(sMeet) {
+  const r = ex.rnd;
+  // only encounters in which the own ship is the give-way vessel: the traffic holds course and speed,
+  // so a ship crossing from port (own ship stands on) would never be avoided by anyone
+  if (!ex.deck.length) ex.deck = shuffle(['ho', 'gw', 'ot', 'ho+gw', 'gw', 'ho', 'ot+ho', 'gw+gw'], r);
+  const kinds = ex.deck.pop().split('+');
+  kinds.forEach((k, j) => encounterShip(k, sMeet + j * 900));
+  ex.nextEnc = sMeet + (3000 + 1800 * r()) * densGap();
+}
+// background traffic in a lane 4–8 km outside the loop (to starboard), with or against the own ship.
+// The loop turns to port at every corner, so these lanes only open away from the route.
+function spawnPasser() {
+  const r = ex.rnd;
+  for (let k = 0; k < 4; k++) {   // a few tries, in case a lane would cross another ship's track
+    const a = routeAt(ex.s + 5000 + 9000 * r());
+    const lat = -(4000 + 4000 * r());
+    const px = a.x - Math.sin(a.psi) * lat, py = a.y + Math.cos(a.psi) * lat;
+    const hdg = a.psi + (r() < 0.5 ? 0 : Math.PI) + (r() - 0.5) * 0.3, v = 1.5 + 1.7 * r(), T = 600 + 900 * r();
+    if (spawnTraffic(px - v * Math.cos(hdg) * T, py - v * Math.sin(hdg) * T, hdg, v)) return;
+  }
+}
+
+function resetVoyage() {
+  ex = { rnd: mulberry32(ui.seed), leg: 0, lap: 1, s: 0, nextEnc: 0, deck: [], nShip: 0, nextPass: 0, nOv: 0, inOv: false };
+  const l = LEGS[0];
+  sim.load([{ own: true, name: '내 배', short: '내 배', uid: 1, color: colorFor(0), vd: V_OWN, wp: [l.p.slice(), l.q.slice()] }], { tf: Infinity, reciprocal: false });
+  ex.nextEnc = 4200;
+  while (ex.nextEnc <= LEAD && sim.ships.length - 1 < ui.density) spawnEncounter(ex.nextEnc);   // the stretch ahead is populated from the start
+  for (let i = Math.max(1, Math.round(0.3 * ui.density)); i > 0; i--) spawnPasser();
+  sim.updateControls();
+  syncShips();
+  world.setHome(HOME);
+  world.updateTrails(sim);
+  ui.acc = 0; ui.pred = ui.nom = null; ui.predDirty = true; ui.lastPred = 0;
+  $('#toast').hidden = true;
+  drawStatus(); drawMap();
+}
+
+/* once per simulated second: follow the loop, add and remove traffic, bound the memory */
+function voyageTick() {
+  const o = sim.own;
+  if (!o) return;
+  // only the own ship keeps a wake track on screen; other ships show where they are going, not where they were
+  for (const s of sim.ships) if (!s.own && s.trail.length) s.trail.length = 0;
+  // ships may slow down for a barrier but keep steerage way: never below 35 % of their own design speed
+  // (a ship stopped dead would sit in the lane, and a negative speed would flip its turning circle)
+  for (const s of sim.ships) { const uMin = 0.35 * s.vd; if (s.state[3] < uMin) s.state[3] = uMin; }
+  let l = LEGS[ex.leg];
+  let proj = (o.state[0] - l.p[0]) * l.ex + (o.state[1] - l.p[1]) * l.ey;
+  if (proj >= l.len - SWITCH) {
+    ex.leg = (ex.leg + 1) % LEGS.length;
+    if (ex.leg === 0) { ex.lap++; toast(`한 바퀴 완주 · ${ex.lap}바퀴째 출발`); }
+    l = LEGS[ex.leg];
+    o.wp = [l.p.slice(), l.q.slice()];
+    proj = (o.state[0] - l.p[0]) * l.ex + (o.state[1] - l.p[1]) * l.ey;
+    ui.predDirty = true;
+  }
+  ex.s = (ex.lap - 1) * LOOP + l.s0 + Math.max(0, Math.min(l.len, proj));
+  // safety-zone overlaps (two 500 m zones, so closer than 1000 m); the barrier holds the pair exactly at
+  // 1000 m, so count an overlap only once it is more than 1 % deep and end it when the zones part again
+  const sep = sim.log.sep[sim.log.sep.length - 1];
+  if (!ex.inOv && sep < 0.99 * 2 * P.rSafe) { ex.inOv = true; ex.nOv++; }
+  else if (ex.inOv && sep >= 2 * P.rSafe) ex.inOv = false;
+  if (sim.k % 5) return;
+
+  let changed = false;
+  for (const s of sim.ships.slice()) {
+    if (s.own) continue;
+    const dx = s.state[0] - o.state[0], dy = s.state[1] - o.state[1], d = Math.hypot(dx, dy);
+    const vx = s.state[3] * Math.cos(s.state[2]) - o.state[3] * Math.cos(o.state[2]);
+    const vy = s.state[3] * Math.sin(s.state[2]) - o.state[3] * Math.sin(o.state[2]);
+    if (d > 45000 || (d > 10000 && dx * vx + dy * vy > 0)) { sim.remove(s.id); changed = true; }   // past and opening
+  }
+  const n = sim.ships.length - 1;
+  if (ex.nextEnc <= ex.s + LEAD && n < ui.density) { spawnEncounter(ex.nextEnc); changed = true; }
+  else if (n < ui.density - 3 && sim.t >= ex.nextPass) { spawnPasser(); ex.nextPass = sim.t + 300 * densGap(); changed = true; }
+  if (changed) { sim.updateControls(); syncShips(); ui.predDirty = true; }
+
+  const L = sim.log;   // the page only reads the latest entries
+  if (L.t.length > 8000) for (const k in L) L[k].splice(0, L[k].length - 4000);
+  for (const s of sim.ships) if (s.trail.length > 2600) s.trail.splice(0, s.trail.length - 2000);
+}
 
 /* ---------- controls ---------- */
 function build() {
-  $('#scen').innerHTML = SCEN.map(([k, t, d]) => `<button type="button" data-sc="${k}">${t}<small>${d}</small></button>`).join('');
-  $('#toggles').innerHTML = TOGGLES.map(([k, t]) => `<button type="button" class="chip${ui.show[k] ? ' on' : ''}" data-tg="${k}" aria-pressed="${ui.show[k]}"><i></i>${t}</button>`).join('');
-  $('#scen').addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b) loadScenario(b.dataset.sc); });
-  $('#toggles').addEventListener('click', e => {
-    const b = e.target.closest('[data-tg]'); if (!b) return;
-    const t = TOGGLES.find(x => x[0] === b.dataset.tg), on = !ui.show[t[0]];
-    t[2].forEach(k => { ui.show[k] = on; });
-    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-    world.show = ui.show; ui.predDirty = true;
-  });
   $$('[data-filter]').forEach(b => b.addEventListener('click', () => setFilter(b.dataset.filter === 'on')));
-  $$('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
-  $$('[data-cam]').forEach(b => b.addEventListener('click', () => setCam(b.dataset.cam)));
-  $$('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
-  $('#btnPlay').addEventListener('click', togglePlay);
-  $('#btnReset').addEventListener('click', () => { loadScenario(ui.sc.key, true); setPlaying(true); });
-  $('#btnRandom').addEventListener('click', () => { ui.seed = (ui.seed * 48271) % 2147483647; loadScenario('random'); setPlaying(true); });
+  $('#dens').addEventListener('input', e => setDensity(+e.target.value));
+  $('#gam').addEventListener('input', e => setGamma(GAMMAS[+e.target.value]));
+}
+function setGamma(g) {
+  P.gamma = g;
+  const i = GAMMAS.indexOf(g);
+  if (i >= 0 && +$('#gam').value !== i) { $('#gam').value = String(i); window.LabdayUI && LabdayUI.paint($('#gam')); }
+  $('#gamVal').textContent = g.toFixed(3);
+  sim.updateControls(); ui.predDirty = true; ui.lastPred = 0;
+}
+function setDensity(n) {
+  // more ships: refill the stretch ahead at the new spacing right away (traffic is checked every 5 simulated s)
+  if (ex && n > ui.density) { ex.nextEnc = Math.min(ex.nextEnc, ex.s + 2500); ex.nextPass = 0; }
+  ui.density = n;
+  $('#dens').value = String(n);
+  $('#densVal').textContent = `${n}척`;
+  // fewer ships: drop the farthest ones (never those within 6 km), so the change shows at once
+  const o = sim.own;
+  if (!o) return;
+  const far = sim.ships.filter(s => !s.own)
+    .map(s => ({ s, d: Math.hypot(s.state[0] - o.state[0], s.state[1] - o.state[1]) }))
+    .filter(q => q.d > 6000).sort((a, b) => b.d - a.d);
+  let extra = sim.ships.length - 1 - n;
+  for (const q of far) { if (extra-- <= 0) break; sim.remove(q.s.id); }
+  sim.updateControls(); syncShips(); ui.predDirty = true;
 }
 function setFilter(on) {
   P.filter = on;
   $$('[data-filter]').forEach(b => b.classList.toggle('active', (b.dataset.filter === 'on') === on));
-  $('#filterNote').innerHTML = on
-    ? '내 배의 <b>오른쪽 선회원</b>(초록 원)이 피해야 할 배 주위 영역에 들어가지 않도록, 필요한 만큼만 방향과 속도를 고칩니다.'
-    : '정해진 항로만 따라갑니다. <b>다른 배가 있어도 피하지 않아요.</b> 회색 점선이 이때의 항로입니다.';
-  paramsChanged();
+  $('.ui-card').classList.toggle('filter-off', !on);
+  sim.updateControls(); ui.predDirty = true; ui.lastPred = 0;
 }
-function setSpeed(v) { ui.speed = v; $$('[data-speed]').forEach(b => b.classList.toggle('active', +b.dataset.speed === v)); }
-function setCam(mode) { ui.cam = mode; $$('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === mode)); world.setView(mode, false); }
-function setTool(tool) {
-  ui.tool = tool;
-  $$('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
-  const txt = tool === 'add' ? '바다를 클릭하면 내 배를 향해 오는 배가 생깁니다. 끌었다 놓으면 가는 방향을 정할 수 있어요.'
-    : tool === 'remove' ? '없앨 배를 클릭하세요. 내 배는 지울 수 없어요.' : '';
-  $('#toolTip').textContent = txt; $('#toolTip').hidden = !txt;
-  $('#toolNote').textContent = txt || '화면을 끌면 돌려 볼 수 있고, 휠로 확대할 수 있어요.';
-  world.renderer.domElement.style.cursor = tool === 'add' ? 'crosshair' : '';
+function applyTheme() {   // bright day sea; the route map takes its colours from the page
+  if (world.setScene) world.setScene('day');
+  const cs = getComputedStyle(document.documentElement), v = k => cs.getPropertyValue(k).trim();
+  ui.mapCol = { route: v('--muted'), leg: v('--accent'), own: v('--sel'), stbd: v('--stbd'), text: v('--text'), wp: v('--muted') };
+  drawMap();
 }
-function paramsChanged() { sim.updateControls(); ui.predDirty = true; ui.lastPred = 0; }
-
-/* ---------- scenarios and ships ---------- */
 function syncShips() {
   world.syncShips(sim);
   $$('#labels .tag.own b').forEach(b => { if (b.textContent !== '내 배') b.textContent = '내 배'; });
 }
-function loadScenario(key, keep) {
-  const sc = TC.SCENARIOS.find(s => s.key === key) || TC.SCENARIOS[0];
-  const changed = !ui.sc || ui.sc.key !== sc.key;
-  ui.sc = sc;
-  if (!keep) {
-    const ships = sc.random ? sc.ships(ui.randomN, ui.seed) : sc.ships();
-    ui.defs = ships.map((d, i) => ({ ...d, uid: i + 1, color: colorFor(i) }));
-  }
-  sim.load(ui.defs.map(d => ({ ...d, wp: [d.wp[0].slice(), d.wp[1].slice()] })), { tf: sc.tf, reciprocal: sc.reciprocal });
-  syncShips();
-  world.setHome(sc.view);
-  if (changed) world.setView(ui.cam, !ui.booted);
-  ui.acc = 0; ui.finished = false; ui.pred = ui.nom = null; ui.predDirty = true; ui.lastPred = 0;
-  $$('[data-sc]').forEach(b => b.classList.toggle('active', b.dataset.sc === sc.key));
-  $('#btnRandom').hidden = !sc.random;
-  $('#toast').hidden = true;
-  world.updateTrails(sim);
-  paramsChanged();
-  drawStatus();
-}
-function addShip(p0, hdg) {
-  const uid = Math.max(0, ...ui.defs.map(d => d.uid)) + 1;
-  const nT = ui.defs.filter(d => !d.own).length + 1;
-  const def = { name: `배 ${nT}`, short: `배${nT}`, uid, color: colorFor(uid - 1), vd: ui.newSpeed,
-    wp: [[p0.x, p0.y], [p0.x + 40000 * Math.cos(hdg), p0.y + 40000 * Math.sin(hdg)]], spawnT: sim.t };
-  ui.defs.push(def);
-  sim.spawn({ ...def, wp: [def.wp[0].slice(), def.wp[1].slice()] });
-  sim.updateControls(); syncShips(); world.updateTrails(sim);
-  ui.predDirty = true; ui.lastPred = 0; ui.finished = false;
-}
-function removeShip(id) {
-  const s = sim.ships.find(x => x.id === id);
-  if (!s || s.own) return;
-  sim.remove(id);
-  ui.defs = ui.defs.filter(d => d.uid !== id);
-  sim.updateControls(); syncShips();
-  ui.predDirty = true; ui.lastPred = 0;
+
+/* ---------- messages ---------- */
+function toast(msg) {
+  const t = $('#toast');
+  t.className = 'toast'; t.textContent = msg; t.hidden = false;
+  ui.tToast = performance.now() + 3200;
 }
 
-/* ---------- playback ---------- */
-function setPlaying(on) {
-  ui.playing = on && !ui.finished;
-  const b = $('#btnPlay');
-  b.textContent = ui.playing ? '❚❚ 일시정지' : '▶ 재생';
-  b.classList.toggle('paused', !ui.playing);
-}
-function togglePlay() {
-  if (ui.finished) { loadScenario(ui.sc.key, true); setPlaying(true); return; }
-  setPlaying(!ui.playing);
-}
-function finish() {
-  ui.finished = true; setPlaying(false);
-  const st = sim.stats, t = $('#toast');
-  const verdict = st.breaches ? `<b style="color:#fca5a5">안전 구역이 ${st.breaches}번 겹쳤어요</b>` : '<b style="color:#86efac">한 번도 겹치지 않았어요</b>';
-  t.className = 'toast done';
-  t.innerHTML = `<span><b>끝!</b> 가장 가까이 간 거리 ${dist(st.minSep)} · ${verdict}</span><button type="button" class="btn small" id="btnReplay">다시 보기</button>`;
-  t.hidden = false;
-  $('#btnReplay').addEventListener('click', () => { loadScenario(ui.sc.key, true); setPlaying(true); });
-}
-
-/* ---------- status ---------- */
+/* ---------- status and route map ---------- */
 function drawStatus() {
-  const o = sim.own, st = sim.stats;
-  $('#sTime').textContent = mins(sim.t);
-  $('#prog').style.width = isFinite(sim.tf) ? `${Math.min(100, (100 * sim.t) / sim.tf)}%` : '0%';
-  $('#sBreach').textContent = st.breaches;
-  if (!o) return;
-  $('#sSep').textContent = dist(sim.log.sep[sim.log.sep.length - 1]);
-  $('#sMin').textContent = dist(st.minSep);
-  const c = o.ctl, nAct = c ? c.enc.filter(e => e.active).length : 0;
-  let s, txt;
-  if (st.inBreach) { s = 'bad'; txt = '안전 구역이 겹쳤어요!'; }
-  else if (!P.filter) { s = 'off'; txt = '필터 꺼짐 · 항로만 따라가는 중'; }
-  else if (c && c.slack > 1e-6) { s = 'warn'; txt = '최대한 피하는 중'; }
-  else if (c && c.actCbf > 0) { s = 'on'; txt = '오른쪽으로 피하는 중'; }
-  else if (nAct > 0) { s = 'watch'; txt = `피해야 할 배 ${nAct}척을 지켜보는 중`; }
-  else { s = 'clear'; txt = '항로를 따라가는 중'; }
-  const pill = $('#sPill');
-  if (pill.dataset.s !== s) pill.dataset.s = s;
-  if (pill.textContent !== txt) pill.textContent = txt;
+  $('#prog').style.width = `${(100 * ((ex.s % LOOP) / LOOP)).toFixed(2)}%`;
+  $('#mapLap').textContent = `${ex.lap}바퀴째 · 구간 ${ex.leg + 1}/${LEGS.length}`;
 }
 
-/* ---------- picking ---------- */
-function pickShip(p) {
-  let best = null, bd = 520;
-  for (const s of sim.ships) { const d = Math.hypot(s.state[0] - p.x, s.state[1] - p.y); if (d < bd) { bd = d; best = s; } }
-  return best;
+const MAP_B = (() => {   // fixed north-up frame around the loop
+  const xs = ROUTE.map(p => p[0]), ys = ROUTE.map(p => p[1]), m = 9000;
+  return { x0: Math.min(...xs) - m, x1: Math.max(...xs) + m, y0: Math.min(...ys) - m, y1: Math.max(...ys) + m };
+})();
+function drawMap() {
+  const cv = $('#map'), o = sim.own, C = ui.mapCol;
+  if (!cv || !C || !ex) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const B = MAP_B, k = Math.min(W / (B.x1 - B.x0), H / (B.y1 - B.y0));
+  const ox = (W - (B.x1 - B.x0) * k) / 2, oy = (H - (B.y1 - B.y0) * k) / 2;
+  const X = x => ox + (x - B.x0) * k, Y = y => oy + (B.y1 - y) * k;
+  const small = W < 180;
+
+  // the loop, the current leg, the corners
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.setLineDash([4, 4]); g.strokeStyle = C.route; g.globalAlpha = 0.7; g.lineWidth = 1.4;
+  g.beginPath(); ROUTE.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.closePath(); g.stroke();
+  g.setLineDash([]); g.globalAlpha = 1;
+  const l = LEGS[ex.leg];
+  g.strokeStyle = C.leg; g.lineWidth = small ? 2 : 2.6;
+  g.beginPath(); g.moveTo(X(l.p[0]), Y(l.p[1])); g.lineTo(X(l.q[0]), Y(l.q[1])); g.stroke();
+  g.fillStyle = C.wp;
+  ROUTE.forEach(p => { g.beginPath(); g.arc(X(p[0]), Y(p[1]), small ? 1.6 : 2.2, 0, TAU); g.fill(); });
+  g.fillStyle = C.leg; g.beginPath(); g.arc(X(l.q[0]), Y(l.q[1]), small ? 2.4 : 3.4, 0, TAU); g.fill();
+  if (!o) return;
+
+  // own track since the last reset (most recent part)
+  const tr = o.trail, n0 = Math.max(0, tr.length - 1600), stp = Math.max(1, Math.ceil((tr.length - n0) / 500));
+  g.strokeStyle = C.own; g.globalAlpha = 0.75; g.lineWidth = small ? 1.2 : 1.6;
+  g.beginPath(); g.moveTo(X(tr[n0][0]), Y(tr[n0][1]));
+  for (let i = n0 + stp; i < tr.length; i += stp) g.lineTo(X(tr[i][0]), Y(tr[i][1]));
+  g.lineTo(X(o.state[0]), Y(o.state[1])); g.stroke(); g.globalAlpha = 1;
+
+  // traffic: dot plus heading tick; ringed when the own ship currently keeps a barrier on it
+  const act = new Set(o.ctl ? o.ctl.enc.filter(e => e.active).map(e => e.id) : []);
+  for (const s of sim.ships) {
+    if (s.own) continue;
+    const x = X(s.state[0]), y = Y(s.state[1]), h = s.state[2], r = small ? 2.2 : 3;
+    g.strokeStyle = s.color; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(h) * r * 2.6, y - Math.sin(h) * r * 2.6); g.stroke();
+    g.fillStyle = s.color; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    if (act.has(s.id)) { g.strokeStyle = C.stbd; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, r + 3, 0, TAU); g.stroke(); }
+  }
+  // own ship: arrow along its heading
+  const x = X(o.state[0]), y = Y(o.state[1]), h = o.state[2], a = small ? 5 : 7;
+  g.fillStyle = C.own; g.strokeStyle = '#fff'; g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(x + Math.cos(h) * a * 1.3, y - Math.sin(h) * a * 1.3);
+  g.lineTo(x + Math.cos(h + 2.5) * a, y - Math.sin(h + 2.5) * a);
+  g.lineTo(x + Math.cos(h - 2.5) * a, y - Math.sin(h - 2.5) * a);
+  g.closePath(); g.fill(); g.stroke();
 }
-function bindPointer() {
-  const cv = world.renderer.domElement, view = $('#view');
-  let down = null, drag = null;
-  view.addEventListener('pointerdown', e => {
-    if (e.target !== cv) return;
-    down = { x: e.clientX, y: e.clientY };
-    if (ui.tool === 'add' && e.button === 0) {
-      const p = world.pickWater(e.clientX, e.clientY);
-      if (p) { drag = { p0: p, p1: p }; world.controls.enabled = false; world.setGhost(p, p, P.rSafe); }
-    }
-  }, true);
-  window.addEventListener('pointermove', e => {
-    if (drag) { const p = world.pickWater(e.clientX, e.clientY); if (p) { drag.p1 = p; world.setGhost(drag.p0, p, P.rSafe); } return; }
-    if (e.target === cv && ui.tool === 'remove' && !e.buttons) {
-      const p = world.pickWater(e.clientX, e.clientY), s = p && pickShip(p);
-      cv.style.cursor = s && !s.own ? 'pointer' : '';
-    }
-  });
-  window.addEventListener('pointerup', e => {
-    if (drag) {
-      const { p0, p1 } = drag; drag = null; down = null;
-      world.setGhost(null); world.controls.enabled = ui.cam !== 'bridge';
-      const dx = p1.x - p0.x, dy = p1.y - p0.y;
-      let hdg;
-      if (Math.hypot(dx, dy) < 200) { const o = sim.own; hdg = o ? Math.atan2(o.state[1] - p0.y, o.state[0] - p0.x) : Math.PI; }
-      else hdg = Math.atan2(dy, dx);
-      addShip(p0, hdg);
-      return;
-    }
-    if (!down || e.target !== cv) { down = null; return; }
-    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
-    if (moved > 6 || ui.tool !== 'remove') return;
-    const p = world.pickWater(e.clientX, e.clientY), s = p && pickShip(p);
-    if (s && !s.own) removeShip(s.id);
-  });
+
+/* ---------- heading-up top view that follows the own ship ----------
+   Straight down, with the own ship at the centre of the screen and its heading pointing up. The
+   view turns with the ship's heading through a ~0.9 s lag, so quick avoidance turns at high playback
+   speed swing it smoothly instead of jerking it. Dragging cannot rotate or pan it away; the wheel or
+   a pinch still zooms in and out around the own ship. Scene units are 10 m (north is −z). */
+const TOP = { height: 700, min: 150, max: 3000, lag: 0.9 };   // 7 km above the water by default
+function followTop() {
+  const base = world.updateCamera.bind(world), ct = world.controls;
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  ct.enableRotate = false; ct.enablePan = false; ct.minDistance = TOP.min; ct.maxDistance = TOP.max;
+  let dist = null, hdg = null;
+  world.updateCamera = function (own, dt) {
+    if (this.camMode !== 'top' || !own) return base(own, dt);
+    this.tween = null;
+    dist = dist == null ? TOP.height : this.camera.position.distanceTo(ct.target);   // keeps the user's zoom
+    hdg = hdg == null ? own.psi :hdg + wrap(own.psi - hdg) * (1 - Math.exp(-dt / TOP.lag));
+    const ox = own.x * 0.1, oz = -own.y * 0.1, e = dist * 1e-3;
+    // a tiny offset astern of the ship sets which way is up on screen: the (smoothed) heading
+    this.camera.position.set(ox - Math.cos(hdg) * e, dist, oz + Math.sin(hdg) * e);
+    ct.target.set(ox, 0, oz);
+    this.lastOwn = { x: own.x, y: own.y };
+    ct.update();
+  };
 }
 
 /* ---------- prediction and loop ---------- */
 function computePred() {
-  const t0 = performance.now(), own = sim.own, dtR = ui.horizon > 1500 ? 3 : 2;
-  ui.pred = own ? TC.rollout(sim, ui.horizon, dtR, P.filter) : null;
-  ui.nom = own && ui.show.nominal && P.filter ? TC.rollout(sim, ui.horizon, dtR, false) : null;
+  const t0 = performance.now(), own = sim.own;
+  ui.pred = own ? TC.rollout(sim, ui.horizon, 2, P.filter) : null;
+  ui.nom = own && ui.show.nominal && P.filter ? TC.rollout(sim, ui.horizon, 2, false) : null;
   world.setPrediction(ui.pred, ui.nom, sim);
   ui.predCost = performance.now() - t0;
 }
@@ -381,22 +474,20 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   let stepped = 0;
-  if (ui.playing && !ui.finished) {
+  if (ui.playing) {
     ui.acc += dt * ui.speed;
-    while (ui.acc >= P.dt && stepped < 900) {
-      sim.step(); ui.acc -= P.dt; stepped++;
-      if (sim.t >= sim.tf) { finish(); break; }
-    }
+    while (ui.acc >= P.dt && stepped < 900) { sim.step(); voyageTick(); ui.acc -= P.dt; stepped++; }
     if (stepped >= 900) ui.acc = 0;
     if (stepped) { syncShips(); ui.predDirty = true; }
   }
   const interval = ui.playing ? Math.min(250, Math.max(16, ui.predCost * 5)) : 0;
   if (ui.predDirty && now - ui.lastPred >= interval) { computePred(); ui.lastPred = now; ui.predDirty = false; }
-  world.setFan(ui.show.fan ? TC.fan(sim.own, P, 35, 900) : null);
   if (now - ui.tTrail > 200) { world.updateTrails(sim); ui.tTrail = now; }
   world.show = ui.show;
   world.update(sim, ui.playing ? Math.min(1, ui.acc / P.dt) : 1, dt, ui);
   if (now - ui.tStatus > 120) { drawStatus(); ui.tStatus = now; }
+  if (now - ui.tMap > 100) { drawMap(); ui.tMap = now; }
+  if (ui.tToast && now > ui.tToast) { $('#toast').hidden = true; ui.tToast = 0; }
   requestAnimationFrame(frame);
 }
 
@@ -404,21 +495,25 @@ function boot() {
   try { world = new TC.World($('#view'), $('#labels')); }
   catch (err) { $('#glError').hidden = false; console.error(err); return; }
   world.show = ui.show;
-  if (world.setScene) world.setScene('chart');
+  // the whole loop as a dashed line on the water (scene units are 10 m; north is −z)
+  const loop = []; ROUTE.concat([ROUTE[0]]).forEach(p => loop.push(p[0] * 0.1, 0.7, -p[1] * 0.1));
+  world.staticLine(loop, { color: 0xffd166, width: 2.2, opacity: 0.85, dashed: true, dashSize: 50, gapSize: 35, order: 2 });
+  world.scene.remove(world.ov.cpa);   // no ring at the predicted closest point of approach
+  world.shipScale = SHIP_SCALE;       // medium ships (~180 m) instead of the 700 m hulls of the paper figures
+  followTop();
   build();
-  bindPointer();
-  setSpeed(ui.speed); setFilter(true); setTool('inspect');
-  $$('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === ui.cam));
-  loadScenario('head-on');
-  ui.booted = true;
-  new ResizeObserver(() => world.resize()).observe($('#view'));
+  applyTheme();
+  setFilter(true);
+  setGamma(P.gamma);
+  resetVoyage();
+  world.setView(ui.cam, true);
+  new ResizeObserver(() => { world.resize(); drawMap(); }).observe($('#view'));
   window.addEventListener('keydown', e => {
     if (e.target.closest('input, textarea, select, button, summary')) return;
-    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
-    else if (e.key === 'r' || e.key === 'R') { loadScenario(ui.sc.key, true); setPlaying(true); }
+    if (e.key === 'r' || e.key === 'R') resetVoyage();
   });
-  setPlaying(!reduceMotion);
-  window.LD = { sim, ui, world, P };   // handle for debugging from the console
+  // handle for debugging from the console; LD.run(n) advances n simulated seconds at once
+  window.LD = { sim, ui, world, P, voyage: () => ex, reset: resetVoyage, density: setDensity, gamma: setGamma, run: n => { for (let i = 0; i < n; i++) { sim.step(); voyageTick(); } syncShips(); } };
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

@@ -112,7 +112,6 @@
         <button type="button" role="tab" aria-selected="true" aria-controls="pane-ctl">Controller</button>
         <button type="button" role="tab" aria-selected="false" aria-controls="pane-traffic">Traffic</button>
         <button type="button" role="tab" aria-selected="false" aria-controls="pane-disp">Display</button>
-        <button type="button" role="tab" aria-selected="false" aria-controls="pane-method">Method</button>
       </div>
 
       <div class="pane" id="pane-ctl" role="tabpanel">
@@ -132,13 +131,6 @@
         <section>
           <h3>QP weights</h3>
           <div class="weights" id="weights"></div>
-          <p class="hint">Cost: w<sub>a</sub>(a − a<sub>PD</sub>)² + w<sub>Δa</sub>(a − a<sub>prev</sub>)² + w<sub>r</sub>(r − r<sub>PD</sub>)² + w<sub>Δr</sub>(r − r<sub>prev</sub>)² + w<sub>s</sub>s²</p>
-        </section>
-        <section>
-          <h3>Reproduction details</h3>
-          <label class="ck"><input type="checkbox" id="exactRdot"><span>Exact chain rule ∂R/∂u = k / r<sub>max</sub> in the barrier derivative. The MATLAB code uses 1 / r<sub>max</sub>.</span></label>
-          <label class="ck"><input type="checkbox" id="absBearing" checked><span>Absolute bearing in the own ship's COLREGs classifier, as in the MATLAB code. It equals the relative bearing only while the own ship heads east; untick for the relative bearing.</span></label>
-          <label class="ck"><input type="checkbox" id="latch"><span>Hold the give-way role while the risk persists (Rules 8 and 13(d)). Without it, the own ship's own starboard turn can re-label a head-on or overtaken target as a port-side crossing and release the barrier. Not in the paper code.</span></label>
           <button type="button" class="btn wide" id="btnPaper">Restore paper parameters</button>
         </section>
       </div>
@@ -157,7 +149,6 @@
             <button type="button" data-tool="remove" aria-pressed="false">Remove</button>
           </div>
           <div id="sl-traffic"></div>
-          <p class="hint">Added ships join the scenario definition, so Reset replays them from the time they were added.</p>
         </section>
         <section>
           <h3>Traffic behaviour</h3>
@@ -165,12 +156,10 @@
             <button type="button" data-traffic="own" aria-pressed="true">Constant velocity</button>
             <button type="button" data-traffic="all" aria-pressed="false">All ships run TCCBF</button>
           </div>
-          <p class="hint">The paper controls only the own ship. The second option gives every vessel the same controller on its own waypoint line.</p>
         </section>
         <section>
           <h3>Collision-risk filter</h3>
           <div id="sl-risk"></div>
-          <p class="hint">A target is an encounter when TCPA ≥ 0 and either TCPA and DCPA are both under their thresholds or the range is under its threshold.</p>
         </section>
       </div>
 
@@ -190,76 +179,10 @@
             <button type="button" data-scene="day" aria-pressed="false">Day</button>
             <button type="button" data-scene="night" aria-pressed="false">Night</button>
           </div>
-          <p class="hint">Chart is a moonlit sea with the navigation lights on. At night every ship shows its full Rule 21 lights: masthead, red port and green starboard sidelights, sternlight.</p>
         </section>
         <section>
           <h3>Keys</h3>
           <p class="hint">Space play or pause · . advance 10 s · R reset · 1 chase, 2 chart, 3 overview, 4 bridge. Drag to orbit, right-drag to pan, scroll to zoom.</p>
-        </section>
-      </div>
-
-      <div class="pane method" id="pane-method" role="tabpanel" hidden>
-        <section>
-          <h3>Keep an escape circle clear</h3>
-          <p>If the circle the own ship would sweep in a starboard turn stays clear of every vessel it must give way to, a COLREGs-compliant starboard escape always exists. TCCBF turns that statement into one linear constraint per target.</p>
-          <svg class="diagram" viewBox="0 0 340 215" role="img" aria-label="Own ship with its starboard turning circle of radius R; the circle centre c must stay outside the barrier ring of radius 2 r_s plus R around the target">
-            <circle cx="70" cy="45" r="45" fill="none" stroke="var(--port)" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
-            <circle cx="70" cy="135" r="45" fill="none" stroke="var(--stbd)" stroke-width="2.4"/>
-            <circle cx="250" cy="125" r="73" fill="var(--sea)" fill-opacity=".07" stroke="var(--sea)" stroke-width="1.6" stroke-dasharray="6 4"/>
-            <circle cx="250" cy="125" r="14" fill="var(--sea)" fill-opacity=".2"/>
-            <circle cx="70" cy="90" r="14" fill="#e73133" fill-opacity=".15"/>
-            <line x1="70" y1="90" x2="70" y2="135" stroke="var(--stbd)" stroke-width="1.4" stroke-dasharray="3 3"/>
-            <line x1="70" y1="135" x2="250" y2="125" stroke="var(--ink)" stroke-width="1.2"/>
-            <line x1="250" y1="125" x2="302" y2="74" stroke="var(--sea)" stroke-width="1.2"/>
-            <path d="M52 85 L80 85 L90 90 L80 95 L52 95 Z" fill="#e73133"/>
-            <path d="M268 120 L242 120 L233 125 L242 130 L268 130 Z" fill="#4b8bbf"/>
-            <circle cx="70" cy="135" r="3.5" fill="var(--stbd)"/>
-            <g class="dlab">
-              <text x="76" y="116">R</text>
-              <text x="58" y="152">c</text>
-              <text x="44" y="80">p</text>
-              <text x="254" y="148">p<tspan baseline-shift="sub" font-size="10">t</tspan></text>
-              <text x="282" y="92">2r<tspan baseline-shift="sub" font-size="10">s</tspan> + R</text>
-              <text x="132" y="122">‖c − p<tspan baseline-shift="sub" font-size="10">t</tspan>‖</text>
-              <text x="8" y="206" class="dsmall">h ≥ 0 ⇔ c stays outside the dashed barrier ring</text>
-            </g>
-          </svg>
-        </section>
-        <section>
-          <h3>Ship model</h3>
-          <p class="eq">ẋ = u cos ψ,&ensp; ẏ = u sin ψ,&ensp; ψ̇ = r,&ensp; u̇ = a</p>
-          <p>Inputs are acceleration a and turn rate r, bounded by a<sub>max</sub> and r<sub>max</sub>. Euler integration, dt = 1 s.</p>
-        </section>
-        <section>
-          <h3>Barrier</h3>
-          <p class="eq">c = p + R [cos(ψ − π/2), sin(ψ − π/2)],&ensp; R = k u / r<sub>max</sub></p>
-          <p class="eq">h = ‖c − p<sub>t</sub>‖² − (2r<sub>s</sub> + R)²</p>
-          <p>The centre c moves with ψ and the radius R with u, so ḣ depends on r and a directly. The barrier has relative degree one and needs no higher-order terms.</p>
-        </section>
-        <section>
-          <h3>Safety filter</h3>
-          <p class="eq">min<sub>a, r, s</sub> J(a, r) + w<sub>s</sub>s²&ensp; s.t.&ensp; ḣ<sub>i</sub> + γ h<sub>i</sub> ≥ −s,&ensp; |a| ≤ a<sub>max</sub>,&ensp; |r| ≤ r<sub>max</sub>,&ensp; s ≥ 0</p>
-          <p>J pulls the input toward the LOS-PD command and the previous input. One row is added for each give-way target forward of the beam.</p>
-        </section>
-        <section>
-          <h3>COLREGs side selection</h3>
-          <div class="scroll">
-            <table class="rules">
-              <thead><tr><th>Encounter</th><th>Rule</th><th>Own ship</th><th>Barrier</th></tr></thead>
-              <tbody>
-                <tr><td>Head-on</td><td>14</td><td>give-way</td><td>starboard circle</td></tr>
-                <tr><td>Overtaking</td><td>13</td><td>give-way</td><td>starboard circle</td></tr>
-                <tr><td>Crossing, target to starboard</td><td>15</td><td>give-way</td><td>starboard circle</td></tr>
-                <tr><td>Crossing, target to port</td><td>17</td><td>stand-on</td><td>none</td></tr>
-                <tr><td>Overtaken</td><td>13</td><td>stand-on</td><td>none</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <p>Head-on: relative heading within ±22.5° of reciprocal. Crossing: relative heading 67.5° to 157.5° either side. Overtaking and overtaken use the 112.5° stern sector.</p>
-        </section>
-        <section>
-          <h3>About this reproduction</h3>
-          <p>A line-by-line port of <code>big_Ship.m</code> and the 7-ship main script, with the same gains, weights and thresholds. OSQP is replaced by an exact active-set solver for the three-variable QP. The fan of arcs and the closed-loop predictions are visual aids; the controller itself plans nothing ahead. Ships are drawn 700 m long, as in the paper figures.</p>
         </section>
       </div>
     </aside>
@@ -368,7 +291,6 @@
         <button type="button" role="tab" aria-selected="true" aria-controls="pane-ctl">Controller</button>
         <button type="button" role="tab" aria-selected="false" aria-controls="pane-team">Team</button>
         <button type="button" role="tab" aria-selected="false" aria-controls="pane-disp">Display</button>
-        <button type="button" role="tab" aria-selected="false" aria-controls="pane-method">Method</button>
       </div>
 
       <div class="pane" id="pane-ctl" role="tabpanel">
@@ -387,10 +309,7 @@
             <button type="button" data-side="all" aria-pressed="true">Every risky robot</button>
             <button type="button" data-side="colregs" aria-pressed="false">COLREGs give-way</button>
           </div>
-          <label class="ck"><input type="checkbox" id="aheadOnly" checked><span>Only neighbours forward of the beam, as in the paper code.</span></label>
-          <label class="ck"><input type="checkbox" id="latch"><span>Hold the give-way role while the risk persists (COLREGs rule only).</span></label>
-          <label class="ck"><input type="checkbox" id="exactRdot"><span>Exact chain rule ∂R/∂v = k / ω<sub>max</sub> (the paper code uses 1 / ω<sub>max</sub>).</span></label>
-          <p class="hint">The paper rule adds the starboard circle only for head-on, overtaking and starboard-crossing encounters; a stand-on robot keeps course and relies on the other robot.</p>
+          <label class="ck"><input type="checkbox" id="aheadOnly" checked><span>Only neighbours ahead</span></label>
         </section>
         <section>
           <h3>Nominal controller</h3>
@@ -417,12 +336,11 @@
             <button type="button" data-tool="add" aria-pressed="false">Add robot</button>
             <button type="button" data-tool="remove" aria-pressed="false">Remove</button>
           </div>
-          <p class="hint">Add robot: press on the floor for the start and drag to the goal. Added robots replay from the moment they were added after Reset.</p>
+          <p class="hint">Add robot: press on the floor for the start and drag to the goal.</p>
         </section>
         <section>
           <h3>Collision-risk filter</h3>
           <div id="sl-risk"></div>
-          <p class="hint">Same test as the ship code: TCPA ≥ 0 and either TCPA and DCPA under their thresholds or range under its threshold.</p>
         </section>
       </div>
 
@@ -438,29 +356,6 @@
         <section>
           <h3>Keys</h3>
           <p class="hint">Space play or pause · . advance 0.5 s · R reset · 1 orbit, 2 top, 3 follow, 4 robot eye. Click a robot to select it.</p>
-        </section>
-      </div>
-
-      <div class="pane method" id="pane-method" role="tabpanel" hidden>
-        <section>
-          <h3>From ships to robots</h3>
-          <p>The robots use the ship code's model and filter unchanged in form: a unicycle with inputs a and ω, a starboard turning circle, and one barrier row per risky neighbour in a three-variable QP. Each robot solves its own QP and treats the others as constant-velocity obstacles, so nothing is shared but positions and velocities.</p>
-          <p class="eq">ẋ = v cos ψ,&ensp; ẏ = v sin ψ,&ensp; ψ̇ = ω,&ensp; v̇ = a,&ensp; 0 ≤ v ≤ v<sub>max</sub></p>
-          <p class="eq">c = p + R [sin ψ, −cos ψ],&ensp; R = R<sub>0</sub> + k v / ω<sub>max</sub></p>
-          <p class="eq">h<sub>ij</sub> = ‖c<sub>i</sub> − p<sub>j</sub>‖² − (2r<sub>s</sub> + R)²,&ensp; ḣ<sub>ij</sub> + γ h<sub>ij</sub> ≥ −s</p>
-        </section>
-        <section>
-          <h3>Two changes a robot needs</h3>
-          <p><b>A floor on the circle radius, R<sub>0</sub>.</b> Ships never stop, robots do. With R<sub>0</sub> = 0 a stopped robot's circle shrinks onto its centre, ∂ḣ/∂ω becomes zero and two robots that meet nose to nose stay frozen. With R<sub>0</sub> &gt; 0 a stopped robot still escapes by turning to starboard. R<sub>0</sub> = 0 gives the paper's barrier.</p>
-          <p><b>A cruise floor in the nominal speed.</b> The goal controller keeps a fraction of v<sub>max</sub> while the robot faces away from its goal, so its turning circle stays large enough to steer around others.</p>
-          <p>The nominal controller is the ship's LOS guidance on the start-to-goal line, with v<sub>d</sub> = min(v<sub>max</sub>, k<sub>g</sub>d<sub>goal</sub>)·(c + (1 − c) max(0, cos e<sub>ψ</sub>)).</p>
-        </section>
-        <section>
-          <h3>Benchmark</h3>
-          <p>Runs every scenario to the end with the current settings, once per neighbour rule, without drawing.</p>
-          <button type="button" class="btn wide" id="btnBench">Run all scenarios</button>
-          <div class="scroll"><table class="rules" id="bench" hidden><thead><tr><th>Scenario</th><th>Rule</th><th>Arrived</th><th class="n">Time s</th><th class="n">Closest m</th><th class="n">Contacts</th></tr></thead><tbody></tbody></table></div>
-          <p class="hint">A contact is two bodies closer than 0.34 m; a disc overlap is two robots closer than 2r<sub>s</sub>. Dense symmetric crowds can still deadlock, as with other reactive CBF filters.</p>
         </section>
       </div>
     </aside>

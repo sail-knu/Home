@@ -81,7 +81,7 @@
   function buildControls() {
     for (const key of Object.keys(SL)) { const el = $('#sl-' + key); if (el) el.innerHTML = SL[key].map(sliderHTML).join(''); }
     $('#weights').innerHTML = WEIGHTS.map((w) => `<label class="num" title="${w.t}"><span>${w.l}</span><input type="number" id="w-${w.k}" min="0" step="any" value="${P[w.k]}" inputmode="decimal"></label>`).join('');
-    $('#toggles').innerHTML = TOGGLES.map((t) => `<label class="tg"><input type="checkbox" id="t-${t.k}" ${ui.show[t.k] ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span class="tx"><b>${t.l}</b><small>${t.d}</small></span><span class="swatch sw-${t.sw}" aria-hidden="true"></span></label>`).join('');
+    $('#toggles').innerHTML = TOGGLES.map((t) => `<label class="tg" title="${t.d}"><input type="checkbox" id="t-${t.k}" ${ui.show[t.k] ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span class="tx"><b>${t.l}</b></span><span class="swatch sw-${t.sw}" aria-hidden="true"></span></label>`).join('');
     $('#speeds').innerHTML = SPEEDS.map((s) => `<button type="button" class="chip" data-speed="${s}" aria-pressed="${s === ui.speed}">×${s}</button>`).join('');
     $('#scen').innerHTML = TC.SCENARIOS.map((s) => `<button type="button" class="stab" data-sc="${s.key}">${esc(s.label)}</button>`).join('');
 
@@ -111,9 +111,6 @@
       $$('.tabs [role=tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
       $$('.pane').forEach((p) => { p.hidden = p.id !== b.getAttribute('aria-controls'); });
     }));
-    $('#exactRdot').addEventListener('change', (e) => { P.exactRdot = e.target.checked; paramsChanged(); });
-    $('#absBearing').addEventListener('change', (e) => { P.absBearing = e.target.checked; paramsChanged(); });
-    $('#latch').addEventListener('change', (e) => { P.latch = e.target.checked; sim.ships.forEach((s) => { s.latch = null; }); paramsChanged(); });
     $('#btnPlay').addEventListener('click', togglePlay);
     $('#btnStep').addEventListener('click', () => stepBy(10));
     $('#btnReset').addEventListener('click', () => loadScenario(ui.sc.key, true));
@@ -134,7 +131,6 @@
       if (s.own) { const o = sim.own; if (o) o.vd = 5; const od = ui.defs.find((x) => x.own); if (od) od.vd = 5; }
     }
     WEIGHTS.forEach((w) => { $('#w-' + w.k).value = P[w.k]; });
-    $('#exactRdot').checked = P.exactRdot; $('#absBearing').checked = P.absBearing; $('#latch').checked = P.latch;
     sim.ships.forEach((s) => { s.latch = null; });
     paramsChanged();
   }

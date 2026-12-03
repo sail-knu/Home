@@ -125,18 +125,6 @@ h1{margin:0;font-size:clamp(1.8rem,3vw,2.85rem);line-height:.98;letter-spacing:-
 .fig.short{height:120px}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
 .chart-tip{position:fixed;z-index:50;pointer-events:none;background:rgba(8,15,30,.95);border:1px solid rgba(148,163,184,.3);border-radius:10px;padding:6px 10px;font:500 12px "IBM Plex Mono",monospace;color:var(--text);white-space:nowrap}
-.howto{color:#c9d6e8;font-size:.92rem;line-height:1.55}
-.howto h3{margin:4px 0 2px;font-size:.95rem;color:var(--text)}
-.howto p{margin:0 0 6px}
-.eq{font-family:"IBM Plex Mono",monospace;font-size:.84rem;background:rgba(15,23,42,.72);border:1px solid rgba(148,163,184,.12);border-radius:10px;padding:8px 10px;margin:4px 0 8px;overflow-x:auto;white-space:nowrap;color:#e2ecfa}
-.eq sub,.eq sup{font-size:.72em}
-.fine{color:var(--muted);font-size:.82rem}
-.ptable{width:100%;border-collapse:collapse;font:500 .82rem "IBM Plex Mono",monospace}
-.ptable td{padding:3px 4px;border-bottom:1px solid rgba(148,163,184,.1)}
-.ptable td:nth-child(even){text-align:right;color:var(--text)}
-.ptable td:nth-child(odd){color:var(--muted)}
-.note-list{margin:0;padding-left:18px;color:var(--muted);line-height:1.55;font-size:.9rem}
-.note-list b{color:var(--text);font-weight:500}
 @media (max-width:1100px){.workspace{grid-template-columns:minmax(0,1fr)}.hero-main{align-items:flex-start}.toolbar-actions{margin-left:0;justify-content:flex-start}.sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 @media (max-width:720px){.sidebar{display:flex;align-items:stretch}.chart-strip{grid-template-columns:minmax(0,1fr)}#sim{aspect-ratio:4/3}.hud-tr{position:relative;top:auto;right:auto;z-index:5;max-width:none;justify-content:flex-start;padding:8px;border-top:1px solid rgba(148,163,184,.12)}.robot-btn,.tool-btn{padding:6px 11px;font-size:.88rem}.canvas-card{padding:8px;border-radius:18px}.canvas-stack{border-radius:14px}.canvas-hud-legend{font-size:10px;line-height:1.6;padding:5px 9px;bottom:auto;top:44px}}
 @media (max-width:420px){.ctl-grid{grid-template-columns:minmax(0,1fr)}}
@@ -269,36 +257,6 @@ h1{margin:0;font-size:clamp(1.8rem,3vw,2.85rem);line-height:.98;letter-spacing:-
       <section class="panel">
         <h2>Diagnostics</h2>
         <div class="stats-grid" id="statsGrid"></div>
-      </section>
-
-      <section class="panel howto" id="howto">
-        <h2>How it works</h2>
-        <div id="howTC">
-          <h3>Turning circle-based CBF</h3>
-          <p>Safety is measured from the centre of the turning circle on side σ (σ = +1 starboard, −1 port), not from the vehicle itself.</p>
-          <div class="eq">p<sub>σ</sub> = p + R [cos(ψ − σπ/2), sin(ψ − σπ/2)]<sup>T</sup></div>
-          <div class="eq">h<sup>σ</sup>(x) = ‖p<sub>σ</sub> − o‖ − (o<sub>r</sub> + R<sub>s</sub> + R)</div>
-          <p id="howR"></p>
-          <p>h<sup>σ</sup> ≥ 0 means a hard turn to side σ stays collision-free, so fixing σ fixes which side the obstacle is passed on. The Euclidean barrier h<sub>e</sub> = ‖p − o‖ − (o<sub>r</sub> + R<sub>s</sub>) has no side, and in a symmetric encounter its gradient points nowhere.</p>
-        </div>
-        <div id="howMM">
-          <h3>Multimodal MPC</h3>
-          <p>The nearest M obstacles form the branch set; every side vector σ<sup>(k)</sup> ∈ {−1,+1}<sup>M</sup> defines one mode, K = 2<sup>M</sup>. The next N<sub>g</sub> obstacles are guards with bearing-assigned sides. All modes solve the same OCP:</p>
-          <div class="eq">min Σ ‖x<sub>i</sub> − r<sub>i</sub>‖²<sub>Q</sub> + ‖u<sub>i</sub>‖²<sub>R</sub> + ρ<sub>2</sub>‖s<sub>i</sub>‖² + ρ<sub>1</sub>‖s<sub>i</sub>‖<sub>1</sub></div>
-          <div class="eq">h<sup>σ<sub>j</sub></sup>(x<sub>i+1</sub>) − (1 − α) h<sup>σ<sub>j</sub></sup>(x<sub>i</sub>) ≥ −s<sub>ij</sub>, s<sub>ij</sub> ≥ 0</div>
-          <p>The lowest feasible cost k̂ replaces the previous mode only when J<sub>k̂</sub> + η c<sub>med</sub> &lt; J<sub>prev</sub>, which keeps the passing intention stable.</p>
-        </div>
-        <table class="ptable" id="paramTable"></table>
-        <p class="fine">The paper solves the K problems with acados (SQP-RTI, HPIPM) in an OpenMP batch. This page solves the same soft-constrained problems with a Gauss-Newton iLQR in JavaScript, warm-started every control period, one after another.</p>
-        <h3>Interaction</h3>
-        <ul class="note-list">
-          <li><b>Goal</b>: click to send the vehicle there.</li>
-          <li><b>Add Obstacle</b>: click for a static one, drag to give it a velocity.</li>
-          <li>Drag any obstacle to move it; <b>Remove</b> deletes on click.</li>
-          <li id="noteSide" hidden><b>Flip Side</b>: click an obstacle to force σ = +1, then −1, then back to auto.</li>
-          <li><b>3D</b>: drag the floor to orbit, right-drag pans, wheel zooms. <b>Follow</b> rides behind the robot; <b>Top</b> is the plan view.</li>
-          <li>Space pauses, R replays.</li>
-        </ul>
       </section>
     </aside>
   </main>
@@ -1928,7 +1886,7 @@ function setCase(key) {
   S.planner = new C.Planner(S.c); S.planner.configure(S.cfg);
   S.world = new C.World(S.c);
   document.querySelectorAll('[data-case]').forEach(b => b.classList.toggle('active', b.dataset.case === key));
-  buildScenarioButtons(); buildParamTable(); syncControls();
+  buildScenarioButtons(); syncControls();
   S.cam.fit = 0; fitCamera();
   loadScenario(S.scen, S.seed);
   buildLegend();
@@ -2004,23 +1962,6 @@ function buildScenarioButtons() {
     `<button class="segment-btn${k === S.scen ? ' active' : ''}" type="button" data-scen="${k}">${SCEN_LABEL[S.caseKey][k]}</button>`).join('');
 }
 
-function buildParamTable() {
-  const c = S.c, rows = S.caseKey === 'ship' ? [
-    ['L', '320 m', 'U', '7.97 m/s'], ['K<sub>n</sub>', c.Kn.toFixed(4) + ' s⁻¹', 'T<sub>n</sub>', c.Tn.toFixed(1) + ' s'],
-    ['δ<sub>max</sub>', '35°', 'δ̇<sub>max</sub>', '3°/s'], ['R<sub>min</sub>(U)', '640 m', 'R<sub>s</sub>', '500 m'],
-    ['T<sub>s</sub>', '20 s', 'Δt<sub>c</sub>', '2 s (paper 1 s)'], ['buffer', '100 m', 'sensing', '8 km'],
-    ['ρ<sub>2</sub>, ρ<sub>1</sub>', '10⁶, 10⁴', 'Q<sub>ψ</sub>, Q<sub>u</sub>', '500, 50'],
-  ] : [
-    ['v<sub>max</sub>', '1.4 m/s', 'v<sub>des</sub>', '1.0 m/s'], ['ω<sub>max</sub>', '1.5 rad/s', 'a<sub>max</sub>', '1.0 m/s²'],
-    ['R(v<sub>des</sub>)', '0.67 m', 'R<sub>s</sub>', '0.30 m'], ['T<sub>s</sub>', '0.3 s', 'Δt<sub>c</sub>', '0.1 s'],
-    ['buffer', '0.05 m', 'sensing', '9 m'], ['ρ<sub>2</sub>, ρ<sub>1</sub>', '10⁵, 10³', 'Q<sub>ψ</sub>, Q<sub>v</sub>', '2, 4'],
-  ];
-  $('paramTable').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
-  $('howR').innerHTML = S.caseKey === 'ship'
-    ? 'For the ship R = R<sub>min</sub>(u) = u / r<sub>ss</sub> with r<sub>ss</sub> = K<sub>n</sub>δ<sub>max</sub>: about 640 m (2L) at design speed. The rudder lag is left to the Nomoto dynamics inside the MPC.'
-    : 'For the unicycle R = v / ω<sub>max</sub>, so the barrier collapses to the Euclidean one as the robot slows down.';
-}
-
 function buildLayers() {
   const keys = S.pg === 'mmmpc' ? ['fan', 'circles', 'zones', 'tracks', 'ref', 'legend'] : ['circles', 'zones', 'tracks', 'ref', 'legend'];
   $('layers').innerHTML = keys.map(k => `<button class="chip${S.layers[k] ? ' on' : ''}" type="button" data-layer="${k}"><i></i>${LAYER_NAMES[k]}</button>`).join('');
@@ -2053,10 +1994,8 @@ function setPlayground(pg) {
   document.querySelectorAll('.playground-option').forEach(b => b.classList.toggle('active', b.dataset.pg === pg));
   if (pg === 'mmmpc') { S.cfg.method = 'mm'; Object.assign(S.layers, { fan: true, circles: false, zones: false }); }
   else { if (S.cfg.method === 'mm') S.cfg.method = 'tc'; Object.assign(S.layers, { fan: false, circles: true, zones: true }); }
-  $('sideTool').hidden = pg !== 'tccbf'; $('noteSide').hidden = pg !== 'tccbf';
+  $('sideTool').hidden = pg !== 'tccbf';
   if (pg !== 'tccbf') { if (S.tool === 'side') setTool('goal'); S.world.overrides.clear(); }
-  const how = $('howto');
-  if (pg === 'mmmpc') how.insertBefore($('howMM'), $('howTC')); else how.insertBefore($('howTC'), $('howMM'));
   buildLayers(); buildLegend(); applyCfg(); closePicker();
 }
 

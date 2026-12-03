@@ -1,6 +1,9 @@
 /* SAIL lab-day MMMPC demo: simulation engine.
- * Verbatim copy of the core, canvas renderer and 3D view from playground/mmmpc.html
- * (only its UI script is replaced by labday/mmmpc.html). Re-copy if the research page changes. */
+ * Copy of the core, canvas renderer and 3D view from playground/mmmpc.html (its UI script is
+ * replaced by labday/mmmpc.html). Lab-day changes are marked: LABDAY (a mixed crowd that wanders the
+ * whole plaza instead of bouncing inside the arena: walkers, people pushing strollers, dogs on a leash
+ * and motorbikes) and LABDAY-LIGHT (the daytime plaza look).
+ * Re-apply them if this file is re-copied from the research page. */
 /* MMMPC / TC-CBF playground: simulation core (no DOM; also runs under Node).
  *
  * The paper solves K = 2^M soft-constrained OCPs with acados (SQP-RTI + HPIPM).
@@ -31,6 +34,7 @@ const CASES = {
     rho2: 1e5, rho1: 1e3, gScale: 1, rhoBox: 1e3, rhoRud: 0, mu0: 1e-6,
     range: 9.0, fov: 120 * D2R, goalTol: 0.4,
     world: { xmin: -8, xmax: 8, ymin: -4.5, ymax: 4.5 },
+    roam: { xmin: -13, xmax: 13, ymin: -7, ymax: 8.5 },   // LABDAY: open plaza the crowd wanders over
     start: [-6.8, 0, 0, 1.0], goal: [6.8, 0],
     simSpeed: 1, stallT: 4.0, oR: [0.25, 0.45], oV: [0.30, 0.65], stR: [0.30, 0.50],
     dragT: 2.0, count: 12,
@@ -552,14 +556,32 @@ function buildScenario(c, type, seed, opt) {
   const start = c.start.slice(), goal = c.goal.slice();
   const farFrom = (x, y, d) => Math.hypot(x - start[0], y - start[1]) > d && Math.hypot(x - goal[0], y - goal[1]) > d;
   if (c.key === 'unicycle') {
-    if (type === 'random') {
-      let guard = 0;
-      while (obs.length < count && guard++ < 5000) {
-        const x = U(w.xmin + 2.5, w.xmax - 2.5), y = U(w.ymin + 0.7, w.ymax - 0.7);
-        if (!farFrom(x, y, 2.0)) continue;
-        const s = U(c.oV[0], c.oV[1]), th = U(-Math.PI, Math.PI);
-        add(x, y, U(c.oR[0], c.oR[1]), s * Math.cos(th), s * Math.sin(th), 'bounce');
+    if (type === 'random') {   // LABDAY: a mixed crowd that roams the whole plaza (was 'bounce' inside c.world)
+      // walkers, people pushing a stroller, dog owners with a dog on a leash, motorbikes. Each roamer keeps
+      // its own seed (rs) so Replay repeats the same walk; wr = turn rate, wj = heading jitter, inset shrinks
+      // the plaza it turns back at (fast or long movers turn back earlier).
+      const B = c.roam || w, seed = () => 1 + Math.floor(rnd() * 2147483640);
+      const spot = () => {
+        for (let g = 0; g < 500; g++) { const x = U(B.xmin + 1, B.xmax - 1), y = U(B.ymin + 0.7, B.ymax - 0.7); if (farFrom(x, y, 2.2)) return [x, y]; }
+        return [U(B.xmin, B.xmax), B.ymax];
+      };
+      const roamer = (kind2, r, v, wr, wj, wt, inset) => {
+        const [x, y] = spot(), th = U(-Math.PI, Math.PI);
+        add(x, y, r, v * Math.cos(th), v * Math.sin(th), 'roam');
+        return Object.assign(obs[obs.length - 1], { type: kind2, rs: seed(), wr, wj, wt, inset });
+      };
+      // the mix scales with the crowd size (22 people: 12 walkers, 2 strollers, 3 dogs with owners, 2 motorbikes)
+      const nMoto = Math.min(3, Math.floor(count / 10)), nStroller = Math.min(4, Math.floor(count / 9)), nDog = Math.min(5, Math.floor(count / 7));
+      const nPed = Math.max(0, count - nStroller - 2 * nDog - nMoto);
+      for (let i = 0; i < nPed; i++) roamer('ped', U(c.oR[0], c.oR[1]), U(c.oV[0], c.oV[1]), 0.9, 2.2, 2, 0);
+      for (let i = 0; i < nStroller; i++) roamer('stroller', 0.62, U(0.32, 0.46), 0.55, 1.4, 3, 0.8);
+      for (let i = 0; i < nDog; i++) {
+        const q = roamer('ped', U(0.3, 0.38), U(0.4, 0.58), 0.8, 2.0, 2.5, 0.5), owner = obs.length, side = rnd() < 0.5 ? 1 : -1;
+        const hq = Math.atan2(q.vy, q.vx);
+        add(q.x + 0.2 * Math.cos(hq) - side * 0.8 * Math.sin(hq), q.y + 0.2 * Math.sin(hq) + side * 0.8 * Math.cos(hq), 0.22, q.vx, q.vy, 'dog');
+        Object.assign(obs[obs.length - 1], { type: 'dog', owner, side, rs: seed() });   // owner = the owner's id (ids are 1-based below)
       }
+      for (let i = 0; i < nMoto; i++) roamer('moto', 0.75, U(1.6, 2.1), 1.1, 1.0, 4, 2.6);
     } else if (type === 'headon') {
       add(8.0, 0.0, 0.40, -0.50, 0, 'cv');
     } else if (type === 'crossing') {
@@ -616,6 +638,66 @@ function buildScenario(c, type, seed, opt) {
 }
 
 // ------------------------------------------------------------------ closed loop
+// LABDAY: crowd avoidance among the plaza agents (walkers, strollers, dogs, motorbikes), not the robot.
+// Each agent's velocity is its desired velocity (vdx, vdy) plus a smoothed avoidance velocity:
+//   anticipation: if another agent's closest approach within 3 s is nearer than r_a + r_b + 0.3 m,
+//                 side-step away from it, harder the sooner and the closer it gets;
+//   separation:   push apart when the gap is already under 0.35 m.
+// A positional fix then removes any remaining overlap. A dog and its own owner are exempt: they walk together.
+function crowdAvoid(obs, dt) {
+  const A = obs.filter(o => o.kind === 'roam' || o.kind === 'dog'), n = A.length, T = 3, k = Math.min(1, 7 * dt);
+  const paired = (a, b) => a.owner === b.id || b.owner === a.id;
+  for (let i = 0; i < n; i++) {
+    const a = A[i];
+    let ux = 0, uy = 0;
+    for (let j = 0; j < n; j++) {
+      const b = A[j];
+      if (i === j || paired(a, b)) continue;
+      const px = b.x - a.x, py = b.y - a.y, d = Math.hypot(px, py);
+      if (d > 7) continue;
+      const R = a.r + b.r + 0.3, nx = px / (d || 1e-6), ny = py / (d || 1e-6);
+      if (d < R + 0.05) { const s = (R + 0.05 - d) / R; ux -= nx * 1.6 * s; uy -= ny * 1.6 * s; }
+      const rvx = b.vx - a.vx, rvy = b.vy - a.vy, vv = rvx * rvx + rvy * rvy;
+      if (vv < 1e-6) continue;
+      const t = -(px * rvx + py * rvy) / vv;
+      if (t <= 0 || t > T) continue;
+      const cx = px + rvx * t, cy = py + rvy * t, dc = Math.hypot(cx, cy);
+      if (dc >= R) continue;
+      const w = (1 - t / T) * (R - dc) / R;
+      let sx = -cx / (dc || 1e-6), sy = -cy / (dc || 1e-6);
+      if (dc < 1e-3) { const h = Math.atan2(a.vdy || a.vy, a.vdx || a.vx); sx = Math.sin(h); sy = -Math.cos(h); }   // dead ahead: keep right
+      const g = 1.4 * w * Math.max(0.6, Math.hypot(a.vdx || 0, a.vdy || 0));
+      ux += sx * g; uy += sy * g;
+    }
+    a.avx = (a.avx || 0) + ((ux) - (a.avx || 0)) * k; a.avy = (a.avy || 0) + ((uy) - (a.avy || 0)) * k;
+  }
+  for (const a of A) {
+    const dx = a.vdx !== undefined ? a.vdx : a.vx, dy = a.vdy !== undefined ? a.vdy : a.vy;
+    let vx = dx + a.avx, vy = dy + a.avy;
+    const cap = 1.4 * Math.hypot(dx, dy) + 0.25, v = Math.hypot(vx, vy);
+    if (v > cap) { vx *= cap / v; vy *= cap / v; }
+    a.vx = vx; a.vy = vy;
+  }
+  for (const a of A) {   // the leash: a dog never ends up more than 1.25 m from its owner
+    if (a.kind !== 'dog') continue;
+    const q = A.find(z => z.id === a.owner); if (!q) continue;
+    const px = a.x - q.x, py = a.y - q.y, d = Math.hypot(px, py);
+    if (d > 1.25) { a.x = q.x + px * 1.25 / d; a.y = q.y + py * 1.25 / d; }
+  }
+  for (let it = 0; it < 3; it++) {   // positional fix for any overlap left; a few passes settle small clusters
+    let moved = false;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const a = A[i], b = A[j];
+      if (paired(a, b)) continue;
+      const px = b.x - a.x, py = b.y - a.y, d = Math.hypot(px, py), m = a.r + b.r;
+      if (d >= m || d < 1e-9) continue;
+      const e = (m - d) / 2 + 1e-3, nx = px / d, ny = py / d;
+      a.x -= nx * e; a.y -= ny * e; b.x += nx * e; b.y += ny * e; moved = true;
+    }
+    if (!moved) break;
+  }
+}
+
 class World {
   constructor(c) { this.c = c; this.m = makeModel(c); this.patrol = true; }
 
@@ -678,8 +760,45 @@ class World {
         const mx = (w.xmax - w.xmin) * 0.12, my = (w.ymax - w.ymin) * 0.25;
         if (o.x < w.xmin - mx) o.x += w.xmax - w.xmin + 2 * mx; else if (o.x > w.xmax + mx) o.x -= w.xmax - w.xmin + 2 * mx;
         if (o.y < w.ymin - my) o.y += w.ymax - w.ymin + 2 * my; else if (o.y > w.ymax + my) o.y -= w.ymax - w.ymin + 2 * my;
+      } else if (o.kind === 'roam') {
+        // LABDAY: stroll freely. Every few seconds pick a new heading near the current one; after leaving
+        // the plaza (c.roam, shrunk by o.inset) head back toward a random spot inside it. Turns are smooth
+        // (at most o.wr rad/s), speed is kept, and the planner still predicts a constant velocity.
+        // The walk itself is kept as a desired heading/speed (th0, sp0); crowdAvoid() below turns it into the
+        // actual velocity, so side-steps around other people never bend the walker's own plan.
+        const R0 = c.roam || w, k = o.inset || 0, rnd = () => (o.rs = (o.rs * 16807) % 2147483647) / 2147483647;
+        if (o.sp0 === undefined) { o.sp0 = Math.hypot(o.vx, o.vy); o.th0 = Math.atan2(o.vy, o.vx); }
+        const sp = o.sp0;
+        let th = o.th0;
+        o.tw = (o.tw || 0) - dt;
+        const out = o.x < R0.xmin + k || o.x > R0.xmax - k || o.y < R0.ymin + k || o.y > R0.ymax - k;
+        if (out) {   // home in on a spot inside, re-aimed every step so the mover always comes back
+          if (!o.back) { o.tx = R0.xmin + (R0.xmax - R0.xmin) * (0.25 + 0.5 * rnd()); o.ty = R0.ymin + (R0.ymax - R0.ymin) * (0.25 + 0.5 * rnd()); o.back = true; }
+          o.th1 = Math.atan2(o.ty - o.y, o.tx - o.x);
+        } else {
+          o.back = false;
+          if (o.tw <= 0) { o.th1 = th + (rnd() - 0.5) * (o.wj || 2.2); o.tw = (o.wt || 2) + 5 * rnd(); }
+        }
+        if (o.th1 === undefined) o.th1 = th;
+        const dth = wrap(o.th1 - th), turn = (o.wr || 0.9) * dt;
+        th += dth > turn ? turn : dth < -turn ? -turn : dth;
+        o.th0 = th; o.vdx = sp * Math.cos(th); o.vdy = sp * Math.sin(th);
+      } else if (o.kind === 'dog') {
+        // LABDAY: a dog on a leash trots to a spot beside its owner (o.side = +1 left, -1 right), and every
+        // second or two sniffs a little ahead, behind or outward. Without an owner it wanders like a roamer.
+        const q = this.obs.find(z => z.id === o.owner);
+        if (!q) { Object.assign(o, { kind: 'roam', wr: 1.6, wj: 2.6, wt: 1, inset: 0.5 }); continue; }
+        const rnd = () => (o.rs = (o.rs * 16807) % 2147483647) / 2147483647;
+        o.tw = (o.tw || 0) - dt;
+        if (o.tw <= 0) { o.ax = (rnd() - 0.5) * 0.7; o.ay = (rnd() - 0.5) * 0.3; o.tw = 0.8 + 1.8 * rnd(); }
+        const hq = q.th0 !== undefined ? q.th0 : Math.atan2(q.vy, q.vx), lx = 0.2 + (o.ax || 0), ly = (o.side || 1) * (0.8 + (o.ay || 0));
+        const tx = q.x + lx * Math.cos(hq) - ly * Math.sin(hq), ty = q.y + lx * Math.sin(hq) + ly * Math.cos(hq);
+        let vx = q.vx + 1.6 * (tx - o.x), vy = q.vy + 1.6 * (ty - o.y);
+        const v = Math.hypot(vx, vy); if (v > 1.3) { vx *= 1.3 / v; vy *= 1.3 / v; }
+        o.vdx = vx; o.vdy = vy;
       }
     }
+    if (c.roam) crowdAvoid(this.obs, dt);   // LABDAY: people keep clear of one another (they ignore the robot)
     this.t += dt;
     const { mc, id } = this.clearance();
     this.minClear = Math.min(this.minClear, mc);
@@ -717,10 +836,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = API; else 
 /* Canvas renderer for the playground scene. Reads app state S; never mutates the simulation. */
 (function () {
 'use strict';
+// LABDAY-LIGHT: light top view (was sea #040912, light grid/text on dark, ego #e5eefc, goal #facc15)
 const COL = {
-  sea: '#040912', grid: 'rgba(148,163,184,0.06)', gridMajor: 'rgba(148,163,184,0.12)', text: '#dbe5f3', muted: '#93a4bc',
-  ego: '#e5eefc', cand: '#0ea5e9', sel: '#f2711c', branch: '#d946ef', guard: '#ca8a04', port: '#ef4444', stbd: '#10b981',
-  track: 'rgba(253,224,71,0.55)', goal: '#facc15', ref: 'rgba(229,238,252,0.28)',
+  sea: '#ddd5c8', grid: 'rgba(92,80,64,0.12)', gridMajor: 'rgba(92,80,64,0.2)', text: '#0f172a', muted: '#475569',
+  ego: '#ffffff', cand: '#0ea5e9', sel: '#f2711c', branch: '#d946ef', guard: '#ca8a04', port: '#ef4444', stbd: '#10b981',
+  track: 'rgba(202,138,4,0.6)', goal: '#f59e0b', ref: 'rgba(51,65,85,0.3)',
 };
 const HALF_PI = Math.PI / 2;
 
@@ -777,11 +897,7 @@ function drawScene(ctx, S) {
     ctx.strokeStyle = Math.abs(Math.round(gy / step) % 5) === 0 ? COL.gridMajor : COL.grid;
     ctx.beginPath(); ctx.moveTo(0, Math.round(sy(gy)) + 0.5); ctx.lineTo(W, Math.round(sy(gy)) + 0.5); ctx.stroke();
   }
-  if (c.key === 'unicycle') {   // arena walls (obstacles bounce here)
-    const b = c.world;
-    ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(148,163,184,0.32)';
-    ctx.strokeRect(sx(b.xmin), sy(b.ymax), sl(b.xmax - b.xmin), sl(b.ymax - b.ymin)); ctx.setLineDash([]);
-  }
+  // LABDAY: no arena walls in the top view; the crowd roams the open plaza
 
   // constrained slots of the selected mode
   const slotInfo = new Map();
@@ -819,7 +935,7 @@ function drawScene(ctx, S) {
 
   // route and goal
   const g = w.goal;
-  ctx.setLineDash([3, 6]); ctx.strokeStyle = 'rgba(250,204,21,0.28)'; ctx.lineWidth = 1.2;
+  ctx.setLineDash([3, 6]); ctx.strokeStyle = 'rgba(217,119,6,0.4)'; ctx.lineWidth = 1.2;   // LABDAY-LIGHT
   ctx.beginPath(); ctx.moveTo(sx(w.los.wp[0][0]), sy(w.los.wp[0][1])); ctx.lineTo(sx(g[0]), sy(g[1])); ctx.stroke(); ctx.setLineDash([]);
   star(ctx, sx(g[0]), sy(g[1]), 9, COL.goal);
   if (c.key === 'ship') {
@@ -861,8 +977,8 @@ function drawScene(ctx, S) {
       ctx.lineWidth = 1.4;
       for (let k = 0; k < last.K; k++) {
         if (k === last.ksel || !Number.isFinite(last.costs[k])) continue;
-        if (last.viol[k]) { ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(239,68,68,0.35)'; }
-        else { ctx.setLineDash([]); ctx.strokeStyle = 'rgba(14,165,233,0.42)'; }
+        if (last.viol[k]) { ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(239,68,68,0.45)'; }   // LABDAY-LIGHT: a bit stronger
+        else { ctx.setLineDash([]); ctx.strokeStyle = 'rgba(2,132,199,0.5)'; }
         path(last.plans[k]); ctx.stroke();
       }
       ctx.setLineDash([]);
@@ -874,12 +990,13 @@ function drawScene(ctx, S) {
   }
 
   // obstacles
+  if (c.key === 'unicycle') leashes2D(ctx, w.obs, sx, sy);   // LABDAY: under the owners and their dogs
   for (const o of w.obs) {
     const ox = sx(o.x), oy = sy(o.y), rr = Math.max(2, sl(o.r));
     ctx.fillStyle = o.kind === 'static' ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.2)';
     ctx.beginPath(); ctx.arc(ox, oy, rr, 0, 2 * Math.PI); ctx.fill();
-    ctx.strokeStyle = 'rgba(203,213,225,0.7)'; ctx.lineWidth = 1.2; ctx.stroke();
-    if (c.key === 'unicycle') ped2D(ctx, ox, oy, o, cam.s, w.t);
+    ctx.strokeStyle = 'rgba(71,85,105,0.55)'; ctx.lineWidth = 1.2; ctx.stroke();   // LABDAY-LIGHT
+    if (c.key === 'unicycle') agent2D(ctx, ox, oy, o, cam.s, w.t);   // LABDAY: walker, stroller, dog or motorbike
     else if (o.kind === 'static' && rr > 6) {   // hatch: moored vessel or buoy area
       ctx.save(); ctx.beginPath(); ctx.arc(ox, oy, rr, 0, 2 * Math.PI); ctx.clip();
       ctx.strokeStyle = 'rgba(203,213,225,0.16)'; ctx.lineWidth = 1;
@@ -893,7 +1010,7 @@ function drawScene(ctx, S) {
     }
     if (sp > 1e-6) {
       const k = (c.key === 'ship' ? 240 : 1.6) * cam.s;
-      arrow(ctx, ox, oy, ox + o.vx * k, oy - o.vy * k, 'rgba(229,238,252,0.75)', 1.4);
+      arrow(ctx, ox, oy, ox + o.vx * k, oy - o.vy * k, 'rgba(51,65,85,0.7)', 1.4);   // LABDAY-LIGHT
     }
     const si = slotInfo.get(o.id);
     if (si) {
@@ -939,7 +1056,7 @@ function drawScene(ctx, S) {
   }
 
   // ego vehicle with its safety radius
-  ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(56,189,248,0.55)'; ctx.lineWidth = 1.2;
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(2,132,199,0.6)'; ctx.lineWidth = 1.2;   // LABDAY-LIGHT
   ctx.beginPath(); ctx.arc(ex, ey, Math.max(3, sl(c.Rs)), 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
   if (c.key === 'ship') {
     const len = Math.max(14, sl(c.L)), beam = Math.max(4, sl(c.B));
@@ -965,7 +1082,7 @@ function drawScene(ctx, S) {
 
   // scale bar
   const sb = niceStep(110 / cam.s), bw = sb * cam.s, bx = W - bw - 16, by = H - 18;
-  ctx.strokeStyle = 'rgba(229,238,252,0.7)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(51,65,85,0.7)'; ctx.lineWidth = 2;   // LABDAY-LIGHT
   ctx.beginPath(); ctx.moveTo(bx, by - 5); ctx.lineTo(bx, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by - 5); ctx.stroke();
   ctx.font = '500 12px "IBM Plex Mono", monospace'; ctx.fillStyle = COL.text; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   ctx.fillText(S.fmtLen(sb), bx + bw / 2, by - 6); ctx.textAlign = 'left';
@@ -985,6 +1102,45 @@ function ped2D(ctx, x, y, o, s, t) {
   ctx.fillStyle = PED_SKIN[(o.id * 7) % PED_SKIN.length]; blob(0.02, 0, 0.1, 0.1);
   ctx.fillStyle = '#17171c'; ctx.beginPath(); ctx.arc(0.0, 0, 0.09, HALF_PI, 3 * HALF_PI); ctx.fill();
   ctx.restore();
+}
+
+// LABDAY: top views of the other plaza agents, in metres after scaling, facing their velocity
+function agent2D(ctx, x, y, o, s, t) {
+  const hd = Math.hypot(o.vx, o.vy) > 0.03 ? Math.atan2(o.vy, o.vx) : (o.id * 2.1) % (2 * Math.PI);
+  const at = (fx, draw) => { ctx.save(); ctx.translate(x + fx * s * Math.cos(hd), y - fx * s * Math.sin(hd)); ctx.rotate(-hd); ctx.scale(s, s); draw(); ctx.restore(); };
+  const rr = (x0, y0, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y0, w, h, r); else ctx.rect(x0, y0, w, h); ctx.fill(); };
+  if (o.type === 'stroller') {
+    ped2D(ctx, x - 0.45 * s * Math.cos(hd), y + 0.45 * s * Math.sin(hd), o, s, t);
+    at(0, () => {
+      ctx.fillStyle = '#2b2f36'; ctx.fillRect(0.05, -0.22, 0.03, 0.44);
+      ctx.fillStyle = ['#2f4a6b', '#6b7280', '#8a6f5a', '#3f6b55', '#9b4d5f'][o.id % 5]; rr(0.15, -0.2, 0.56, 0.4, 0.08);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; rr(0.15, -0.2, 0.24, 0.4, 0.08);
+    });
+  } else if (o.type === 'dog') {
+    at(0, () => {
+      ctx.fillStyle = ['#c8945a', '#e8dcc6', '#3b2f2a', '#d9d9d9', '#1f1f1f'][o.id % 5];
+      ctx.beginPath(); ctx.ellipse(0, 0, 0.23, 0.09, 0, 0, 2 * Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0.27, 0, 0.09, 0.075, 0, 0, 2 * Math.PI); ctx.fill();
+      ctx.fillRect(-0.32, -0.015, 0.1, 0.03);
+    });
+  } else if (o.type === 'moto') {
+    at(0, () => {
+      ctx.fillStyle = '#1c1c1c'; rr(-0.85, -0.06, 0.3, 0.12, 0.05); rr(0.48, -0.06, 0.3, 0.12, 0.05);
+      ctx.fillStyle = ['#d23b3b', '#2f6fd0', '#2a2a2a', '#c9c9c9', '#f2a33a'][o.id % 5]; rr(-0.62, -0.15, 1.15, 0.3, 0.1);
+      ctx.fillStyle = '#1c1c1c'; ctx.fillRect(0.44, -0.32, 0.04, 0.64);
+      ctx.fillStyle = ['#f4f4f4', '#1f2937', '#d23b3b', '#2f6fd0', '#f2c14e'][o.id % 5];
+      ctx.beginPath(); ctx.arc(0.05, 0, 0.16, 0, 2 * Math.PI); ctx.fill();
+      if (o.id % 2) { ctx.fillStyle = '#e8e2d6'; ctx.fillRect(-0.8, -0.21, 0.42, 0.42); }
+    });
+  } else ped2D(ctx, x, y, o, s, t);
+}
+function leashes2D(ctx, obs, sx, sy) {
+  ctx.strokeStyle = 'rgba(192,57,43,0.85)'; ctx.lineWidth = 1.5;
+  for (const o of obs) {
+    if (o.kind !== 'dog') continue;
+    const q = obs.find(z => z.id === o.owner); if (!q) continue;
+    ctx.beginPath(); ctx.moveTo(sx(q.x), sy(q.y)); ctx.lineTo(sx(o.x), sy(o.y)); ctx.stroke();
+  }
 }
 
 function star(ctx, x, y, r, color) {
@@ -1010,7 +1166,8 @@ if (!T) return;
 const HALF_PI = Math.PI / 2, TAU = 2 * Math.PI;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const HEX = { sel: 0xf2711c, cand: 0x0ea5e9, viol: 0xef4444, port: 0xef4444, stbd: 0x10b981, branch: 0xd946ef, guard: 0xca8a04, track: 0xfde047, goal: 0xfacc15, accent: 0x38bdf8 };
+// LABDAY-LIGHT: goal amber instead of yellow so it reads on the pale floor (was goal: 0xfacc15)
+const HEX = { sel: 0xf2711c, cand: 0x0ea5e9, viol: 0xef4444, port: 0xef4444, stbd: 0x10b981, branch: 0xd946ef, guard: 0xca8a04, track: 0xfde047, goal: 0xf59e0b, accent: 0x38bdf8 };
 const CLOTH = [0x5b6b7f, 0x7a6a8a, 0x3f6a8a, 0x8b6f5a, 0x6d7f6a, 0x7c5f5f, 0x52606d, 0x8a7f6d, 0x5f6f8f, 0x6b7280];
 const SKIN = [0xe0b899, 0xc99a77, 0xa87452, 0xf1c9a5, 0x8d5a3b];
 const PANTS = [0x1f2937, 0x27303f, 0x2f2a26, 0x1e293b, 0x3b3f4a];
@@ -1021,8 +1178,8 @@ const Z = { wake: 1, zone: 3, disc: 4, edge: 5, ring: 7, arc: 9, route: 10, rs: 
 const STYLE = {
   unicycle: { y: 0.001, cand: 0.045, sel: 0.11, stage: 0.13, track: 0.075, trail: 0.05, ref: 0.025, route: 0.02, seg: 0.025, arrow: 0.04,
     ring: [0.07, 0.115, 0.16, 0.24], edge: 0.025, rsW: 0.035, dot: 0.05, halo: 0.75, labelH: 2.0, hLabH: 0.1, look: 0.3,
-    goal: [0.35, 1.8, 0.03, 0.12], cone: [0.08, 0.22], near: 0.1, far: 200, fog: [26, 55], bg: 0x040912, zoom: [2.5, 45],
-    orbit: { tx: 0, ty: 0, r: 14.5, az: -HALF_PI - 0.28, el: 0.86, track: false }, follow: { r: 7.5, el: 0.5, lead: 1.2 } },
+    goal: [0.35, 1.8, 0.03, 0.12], cone: [0.08, 0.22], near: 0.1, far: 200, fog: [30, 62], bg: 0xdbe5ee /* LABDAY-LIGHT: daytime sky, was 0x040912 and fog [26, 55] */, zoom: [2.5, 45],
+    orbit: { tx: 0, ty: 1, r: 17.5, az: -HALF_PI - 0.28, el: 0.8, track: false } /* LABDAY: wider plaza, was r 14.5, el 0.86 */, follow: { r: 7.5, el: 0.5, lead: 1.2 } },
   ship: { y: 0.4, cand: 16, sel: 40, stage: 55, track: 34, trail: 22, ref: 10, route: 10, seg: 12, arrow: 25,
     ring: [35, 65, 90, 135], edge: 14, rsW: 18, dot: 25, halo: 650, labelH: 170, hLabH: 20, look: 45,
     goal: [600, 380, 10, 45], cone: [70, 200], near: 50, far: 90000, fog: [16000, 46000], bg: 0x06101d, zoom: [600, 40000],
@@ -1113,7 +1270,7 @@ function decorate(wc, p, o) {
   const disc = new T.Mesh(G.disc, dm); disc.scale.setScalar(r); disc.position.y = Z.disc * y; disc.userData.id = o.id;
   p.grp.add(disc); p.meshes.push(disc); p.mats.push(dm);
   const mk = (geo, m, z) => { p.own.push(geo); p.mats.push(m); const ms = new T.Mesh(geo, m); ms.position.y = z * y; p.grp.add(ms); return ms; };
-  mk(ringGeo(r - st.edge, r, [[0, TAU]]), flat(0xcbd5e1, 0.5), Z.edge);
+  mk(ringGeo(r - st.edge, r, [[0, TAU]]), flat(0x64748b, 0.5), Z.edge);   // LABDAY-LIGHT, was 0xcbd5e1
   p.ring = mk(ringGeo(r + R[0], r + R[1], [[0, TAU]]), flat(HEX.branch, 0.95), Z.ring);
   p.ringD = mk(ringGeo(r + R[0], r + R[1], dashes(16, 0.6)), flat(HEX.guard, 0.95), Z.ring);
   p.arc = mk(ringGeo(r + R[2], r + R[3], [[-0.75, 0.75]]), flat(HEX.stbd, 0.95), Z.arc);
@@ -1133,15 +1290,18 @@ function makePed(wc, o) {
   const put = (parent, geo, m, x, yy, z) => {
     const ms = new T.Mesh(geo, m); ms.position.set(x, yy, z); ms.castShadow = true; ms.userData.id = id; parent.add(ms); p.meshes.push(ms); return ms;
   };
+  // LABDAY: the figure sits in its own group so a stroller pusher can stand behind the stroller
+  const fig = new T.Group(); body.add(fig);
   p.legs = []; p.arms = [];
   for (const sd of [-1, 1]) {
-    const hip = new T.Group(); hip.position.set(0, 0.86, sd * 0.1); body.add(hip);
+    const hip = new T.Group(); hip.position.set(0, 0.86, sd * 0.1); fig.add(hip);
     put(hip, G.leg, mP, 0, -0.42, 0); put(hip, G.foot, mP, 0.05, -0.83, 0); p.legs.push(hip);
-    const sh = new T.Group(); sh.position.set(0, 1.4, sd * 0.245); body.add(sh);
+    const sh = new T.Group(); sh.position.set(0, 1.4, sd * 0.245); fig.add(sh);
     put(sh, G.arm, mC, 0, -0.29, 0); put(sh, G.hand, mS, 0, -0.6, 0); p.arms.push(sh);
   }
-  put(body, G.torso, mC, 0, 1.15, 0).scale.set(0.62, 1, 1);
-  put(body, G.head, mS, 0.01, 1.6, 0); put(body, G.hair, mH, -0.012, 1.615, 0);
+  put(fig, G.torso, mC, 0, 1.15, 0).scale.set(0.62, 1, 1);
+  put(fig, G.head, mS, 0.01, 1.6, 0); put(fig, G.hair, mH, -0.012, 1.615, 0);
+  if (o.type === 'stroller') { fig.position.x = -0.45; addStroller(p, body, id); p.push = true; }
   decorate(wc, p, o);
   return p;
 }
@@ -1152,8 +1312,140 @@ function walk(p, o, dts, dtWall) {   // walk cycle driven by simulated time
   p.ph += dts * sp * TAU / 1.25;
   const a = Math.min(1, sp / 0.45) * 0.5, s1 = Math.sin(p.ph);
   p.legs[0].rotation.z = a * s1; p.legs[1].rotation.z = -a * s1;
-  p.arms[0].rotation.z = -0.7 * a * s1; p.arms[1].rotation.z = 0.7 * a * s1;
+  if (p.push) {   // LABDAY: both hands on the stroller handle, its wheels rolling
+    p.arms[0].rotation.z = p.arms[1].rotation.z = 1.05;
+    p.wheels.forEach(wh => { wh.rotation.z -= dts * sp / 0.09; });
+  } else { p.arms[0].rotation.z = -0.7 * a * s1; p.arms[1].rotation.z = 0.7 * a * s1; }
   p.body.position.y = 0.025 * a * Math.abs(Math.cos(p.ph));
+}
+
+// ------------------------------------------------------------------ LABDAY: strollers, dogs, motorbikes
+// All face local +x like the pedestrians; meshes go to p.meshes (picking), geometries to p.own and
+// materials to p.mats so dropAgent disposes of them.
+function partKit(p, parent, id) {
+  const mat = (c, r, extra) => { const m = new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r == null ? 0.7 : r }, extra || {})); p.mats.push(m); return m; };
+  const mesh = (geo, m, x, y, z, par) => {
+    p.own.push(geo); const ms = new T.Mesh(geo, m); ms.position.set(x, y, z); ms.castShadow = true; ms.userData.id = id;
+    (par || parent).add(ms); p.meshes.push(ms); return ms;
+  };
+  const limb = (a, b, r, m, par) => {   // a cylinder from point a to point b
+    const A = new T.Vector3(...a), D = new T.Vector3(...b).sub(A), L = D.length();
+    const ms = mesh(new T.CylinderGeometry(r, r, L, 8), m, 0, 0, 0, par);
+    ms.position.copy(A).addScaledVector(D, 0.5); ms.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), D.normalize());
+    return ms;
+  };
+  return { mat, mesh, limb };
+}
+const STROLLER = [0x2f4a6b, 0x6b7280, 0x8a6f5a, 0x3f6b55, 0x9b4d5f];
+function addStroller(p, body, id) {
+  const { mat, mesh, limb } = partKit(p, body, id);
+  const cloth = mat(STROLLER[id % STROLLER.length], 0.85), frame = mat(0x2b2f36, 0.45, { metalness: 0.5 }), tyre = mat(0x1a1a1a, 0.9);
+  mesh(new T.BoxGeometry(0.56, 0.26, 0.4), cloth, 0.43, 0.6, 0);                                      // bassinet
+  const hood = mesh(new T.SphereGeometry(0.27, 16, 8, 0, Math.PI, 0, HALF_PI), cloth, 0.3, 0.72, 0);   // folding hood
+  hood.rotation.y = HALF_PI; hood.scale.set(1, 0.95, 0.75);
+  limb([0.07, 1.06, -0.22], [0.07, 1.06, 0.22], 0.018, frame);                                         // handle
+  for (const sd of [-1, 1]) {
+    limb([0.07, 1.06, sd * 0.19], [0.17, 0.66, sd * 0.19], 0.014, frame);
+    limb([0.18, 0.5, sd * 0.19], [0.2, 0.1, sd * 0.19], 0.012, frame); limb([0.66, 0.5, sd * 0.19], [0.64, 0.1, sd * 0.19], 0.012, frame);
+  }
+  p.wheels = [];
+  for (const [x, sd] of [[0.2, -1], [0.2, 1], [0.64, -1], [0.64, 1]]) {
+    const wh = mesh(new T.CylinderGeometry(0.09, 0.09, 0.035, 16), tyre, x, 0.09, sd * 0.21);
+    wh.rotation.x = HALF_PI; const g = new T.Group(); g.position.copy(wh.position); wh.position.set(0, 0, 0); body.add(g); g.add(wh); p.wheels.push(g);
+  }
+}
+
+const DOGS = [[0xc8945a, 0x8a5a32], [0xf1e6d2, 0xd8c6a6], [0x3b2f2a, 0x1f1915], [0xe8e8e8, 0x9a9a9a], [0x1f1f1f, 0x4a4a4a]];
+function makeDog(wc, o) {
+  const p = newAgent(o), id = o.id, body = p.body, [c1, c2] = DOGS[id % DOGS.length];
+  const { mat, mesh, limb } = partKit(p, body, id);
+  const fur = mat(c1, 0.95), dark = mat(c2, 0.95), nose = mat(0x111111, 0.6);
+  mesh(new T.BoxGeometry(0.46, 0.17, 0.17), fur, 0, 0.36, 0);                                           // body
+  mesh(new T.BoxGeometry(0.17, 0.15, 0.15), fur, 0.27, 0.47, 0);                                        // head
+  mesh(new T.BoxGeometry(0.1, 0.07, 0.09), fur, 0.38, 0.44, 0); mesh(new T.BoxGeometry(0.03, 0.03, 0.04), nose, 0.43, 0.46, 0);
+  for (const sd of [-1, 1]) mesh(new T.BoxGeometry(0.05, 0.08, 0.035), dark, 0.24, 0.57, sd * 0.055);   // ears
+  mesh(new T.BoxGeometry(0.03, 0.05, 0.19), mat(0xd13b3b, 0.6), 0.19, 0.44, 0);                        // collar
+  p.dlegs = [];
+  for (const [x, sd] of [[0.17, -1], [0.17, 1], [-0.17, -1], [-0.17, 1]]) {
+    const hip = new T.Group(); hip.position.set(x, 0.3, sd * 0.06); body.add(hip);
+    limb([0, 0, 0], [0, -0.3, 0], 0.027, dark, hip); p.dlegs.push(hip);
+  }
+  p.tail = new T.Group(); p.tail.position.set(-0.23, 0.42, 0); body.add(p.tail);
+  limb([0, 0, 0], [-0.08, 0.14, 0], 0.02, fur, p.tail);
+  // leash from the owner's hand to the collar: drawn in world space, re-aimed every frame (see afterAgents)
+  const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); p.own.push(lg);
+  const lm = new T.LineBasicMaterial({ color: 0xc0392b }); p.mats.push(lm);
+  p.leash = new T.Line(lg, lm); p.leash.frustumCulled = false; p.grp.add(p.leash); p.owner = o.owner; p.side = o.side || 1;
+  decorate(wc, p, o);
+  p.update = (q, ob, dts, dtWall) => {
+    const sp = Math.hypot(ob.vx, ob.vy);
+    if (sp > 0.05) q.hd += wrap(Math.atan2(ob.vy, ob.vx) - q.hd) * Math.min(1, 12 * dtWall);
+    q.body.rotation.y = q.hd;
+    q.ph += dts * sp * TAU / 0.45;
+    const a = Math.min(1, sp / 0.6) * 0.6, s1 = Math.sin(q.ph);
+    q.dlegs[0].rotation.z = a * s1; q.dlegs[3].rotation.z = a * s1; q.dlegs[1].rotation.z = -a * s1; q.dlegs[2].rotation.z = -a * s1;
+    q.tail.rotation.x = 0.5 * Math.sin(performance.now() / 90);
+    q.body.position.y = 0.02 * a * Math.abs(Math.cos(q.ph));
+  };
+  return p;
+}
+
+const MOTO = [0xd23b3b, 0x2f6fd0, 0x2a2a2a, 0xe8e8e8, 0xf2a33a], HELMET = [0xf4f4f4, 0x1f2937, 0xd23b3b, 0x2f6fd0, 0xf2c14e];
+function makeMoto(wc, o) {
+  const p = newAgent(o), id = o.id, body = p.body;
+  const { mat, mesh, limb } = partKit(p, body, id);
+  const paint = mat(MOTO[id % MOTO.length], 0.35, { metalness: 0.3 }), black = mat(0x1c1c1c, 0.8), steel = mat(0x9aa3ad, 0.3, { metalness: 0.8 });
+  const jacket = mat(CLOTH[(id * 3) % CLOTH.length], 0.85), jeans = mat(PANTS[id % PANTS.length], 0.9), helmet = mat(HELMET[id % HELMET.length], 0.3);
+  p.wheels = [];
+  for (const x of [-0.6, 0.62]) {
+    const g = new T.Group(); g.position.set(x, 0.3, 0); body.add(g);
+    const tyre = mesh(new T.TorusGeometry(0.25, 0.07, 10, 24), black, 0, 0, 0, g);
+    mesh(new T.CylinderGeometry(0.1, 0.1, 0.08, 12), steel, 0, 0, 0, g).rotation.x = HALF_PI;
+    tyre.rotation.set(0, 0, 0); p.wheels.push(g);
+  }
+  limb([-0.6, 0.3, 0], [0.05, 0.55, 0], 0.035, steel); limb([0.05, 0.55, 0], [0.62, 0.3, 0], 0.03, steel);   // frame
+  limb([0.62, 0.3, 0.06], [0.48, 0.98, 0.06], 0.022, steel); limb([0.62, 0.3, -0.06], [0.48, 0.98, -0.06], 0.022, steel);
+  mesh(new T.BoxGeometry(0.42, 0.22, 0.3), paint, 0.2, 0.74, 0);                                       // tank
+  mesh(new T.BoxGeometry(0.55, 0.1, 0.28), black, -0.25, 0.72, 0);                                     // seat
+  mesh(new T.BoxGeometry(0.5, 0.16, 0.26), paint, -0.42, 0.58, 0);                                     // tail
+  limb([0.47, 1.0, -0.32], [0.47, 1.0, 0.32], 0.018, black);                                            // handlebar
+  mesh(new T.SphereGeometry(0.075, 12, 8), mat(0xfff6cc, 0.3, { emissive: 0xfff2b0, emissiveIntensity: 0.6 }), 0.6, 0.9, 0);
+  if (id % 2) mesh(new T.BoxGeometry(0.42, 0.36, 0.42), mat(0xe8e2d6, 0.8), -0.58, 0.96, 0);         // delivery box
+  // rider
+  limb([-0.2, 0.86, 0], [0.02, 1.38, 0], 0.17, jacket);                                                 // torso, leaning in
+  mesh(new T.SphereGeometry(0.16, 16, 12), helmet, 0.09, 1.55, 0);
+  mesh(new T.BoxGeometry(0.06, 0.08, 0.2), black, 0.21, 1.53, 0);                                      // visor
+  for (const sd of [-1, 1]) {
+    limb([0.0, 1.3, sd * 0.17], [0.45, 1.0, sd * 0.3], 0.045, jacket);                                  // arms to the grips
+    limb([-0.18, 0.86, sd * 0.12], [0.15, 0.78, sd * 0.17], 0.065, jeans);                              // thighs
+    limb([0.15, 0.78, sd * 0.17], [0.05, 0.38, sd * 0.2], 0.055, jeans);                                // shins
+  }
+  decorate(wc, p, o);
+  p.update = (q, ob, dts, dtWall) => {
+    const sp = Math.hypot(ob.vx, ob.vy), h1 = Math.atan2(ob.vy, ob.vx);
+    const turn = sp > 0.05 ? wrap(h1 - q.hd) : 0;
+    q.hd += turn * Math.min(1, 8 * dtWall);
+    q.body.rotation.set(-clamp(turn * 6, -0.35, 0.35), q.hd, 0, 'YXZ');   // lean into turns
+    q.wheels.forEach(g => { g.rotation.z -= dts * sp / 0.32; });
+  };
+  return p;
+}
+const LEASH_UP = new T.Vector3(0, 1, 0), LEASH_A = new T.Vector3(), LEASH_B = new T.Vector3();
+function aimLeashes(wc) {   // after every agent has moved: owner's hand to the dog's collar, with a little sag
+  wc.agents.forEach(p => {
+    if (!p.leash) return;
+    const q = wc.agents.get(p.owner);
+    p.leash.visible = !!q && !q.push;
+    if (!p.leash.visible) return;
+    // the hand on the dog's side: world left of the heading is local -z (the figure faces local +x)
+    LEASH_A.set(0.12, 0.82, -0.27 * p.side).applyAxisAngle(LEASH_UP, q.body.rotation.y).add(q.grp.position).sub(p.grp.position);
+    LEASH_B.set(0.19, 0.44, 0).applyAxisAngle(LEASH_UP, p.body.rotation.y);
+    const a = p.leash.geometry.attributes.position;
+    a.setXYZ(0, LEASH_A.x, LEASH_A.y, LEASH_A.z);
+    a.setXYZ(1, (LEASH_A.x + LEASH_B.x) / 2, Math.min(LEASH_A.y, LEASH_B.y) - 0.08, (LEASH_A.z + LEASH_B.z) / 2);
+    a.setXYZ(2, LEASH_B.x, LEASH_B.y, LEASH_B.z);
+    a.needsUpdate = true;
+  });
 }
 function makeRobot() {
   const g = new T.Group();
@@ -1173,39 +1465,89 @@ function makeRobot() {
 }
 function buildPlaza(wc) {
   const s = wc.scene, c = wc.c;
-  s.add(new T.HemisphereLight(0xc8d8ff, 0x101826, 0.9)); s.add(new T.AmbientLight(0x3a4a66, 0.35));
-  const key = new T.DirectionalLight(0xffffff, 0.95);
-  key.position.set(-5, 14, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006;
-  Object.assign(key.shadow.camera, { left: -14, right: 14, top: 11, bottom: -11, near: 1, far: 40 });
+  // LABDAY-LIGHT: a daytime city plaza in place of the night arena (dark tiles, glowing curbs, street lamps).
+  // People roam the open paving (c.roam); lawns, trees, benches, a fountain and lamps frame it on the far
+  // sides only, so nothing stands between the camera and the robot.
+  s.add(new T.HemisphereLight(0xf4f8ff, 0xb4a892, 0.6)); s.add(new T.AmbientLight(0xffffff, 0.1));
+  const key = new T.DirectionalLight(0xfff3de, 0.72);
+  key.position.set(-6, 16, 8); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006;
+  Object.assign(key.shadow.camera, { left: -24, right: 24, top: 20, bottom: -16, near: 1, far: 60 });
   s.add(key); s.add(key.target);
+  const std = (color, rough, extra) => new T.MeshStandardMaterial(Object.assign({ color, roughness: rough == null ? 0.85 : rough }, extra || {}));
+  const box = (w, h, d, m, x, y, z) => { const ms = new T.Mesh(new T.BoxGeometry(w, h, d), m); ms.position.set(x, z + h / 2, -y); ms.castShadow = ms.receiveShadow = true; s.add(ms); return ms; };
+
+  // paving: 1 m granite slabs in warm greys, laid in a running bond, with a little grain
   const tex = canvasTex(512, (g, z) => {
-    const u = z / 5;
-    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
-      const v = (i * 7 + j * 13) % 5; g.fillStyle = `rgb(${15 + v},${22 + v},${36 + 2 * v})`; g.fillRect(i * u, j * u, u, u);
+    const u = z / 5, tones = [[170, 160, 146], [178, 168, 153], [163, 154, 141], [174, 166, 152], [181, 172, 158]];
+    for (let j = 0; j < 5; j++) for (let i = -1; i < 5; i++) {
+      const off = j % 2 ? u / 2 : 0, t = tones[(i * 3 + j * 7 + 10) % 5];
+      g.fillStyle = `rgb(${t[0]},${t[1]},${t[2]})`; g.fillRect(i * u + off, j * u, u, u);
     }
-    g.strokeStyle = 'rgba(148,163,184,0.17)'; g.lineWidth = 2;
-    for (let i = 0; i <= 5; i++) { g.beginPath(); g.moveTo(i * u, 0); g.lineTo(i * u, z); g.moveTo(0, i * u); g.lineTo(z, i * u); g.stroke(); }
-    g.strokeStyle = 'rgba(148,163,184,0.32)'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, z - 3, z - 3);
+    for (let k = 0; k < 2600; k++) {
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(60,50,38,0.06)' : 'rgba(255,255,255,0.07)';
+      g.fillRect(Math.random() * z, Math.random() * z, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    }
+    g.strokeStyle = 'rgba(92,80,64,0.38)'; g.lineWidth = 3;
+    for (let j = 0; j <= 5; j++) { g.beginPath(); g.moveTo(0, j * u); g.lineTo(z, j * u); g.stroke(); }
+    for (let j = 0; j < 5; j++) for (let i = 0; i <= 5; i++) {
+      const x = i * u + (j % 2 ? u / 2 : 0);
+      g.beginPath(); g.moveTo(x % z, j * u); g.lineTo(x % z, (j + 1) * u); g.stroke();
+    }
   });
-  tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(14, 10); tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const floor = new T.Mesh(new T.PlaneGeometry(70, 50).rotateX(-HALF_PI), new T.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
-  floor.receiveShadow = true; s.add(floor);
-  const b = c.world, wx = b.xmax - b.xmin, wy = b.ymax - b.ymin, mx = (b.xmin + b.xmax) / 2, my = (b.ymin + b.ymax) / 2;
-  const plaza = new T.Mesh(new T.PlaneGeometry(wx, wy).rotateX(-HALF_PI), flat(0x1e3a5f, 0.16)); plaza.position.set(mx, 0.002, -my); s.add(plaza);
-  const curbM = new T.MeshStandardMaterial({ color: 0x2b3648, roughness: 0.7, emissive: 0x06202e });
-  [[wx + 0.24, 0.1, mx, b.ymin - 0.06], [wx + 0.24, 0.1, mx, b.ymax + 0.06], [0.1, wy + 0.24, b.xmin - 0.06, my], [0.1, wy + 0.24, b.xmax + 0.06, my]]
-    .forEach(([sx, sy, x, y]) => { const m = new T.Mesh(new T.BoxGeometry(sx, 0.12, sy), curbM); m.position.set(x, 0.06, -y); m.receiveShadow = true; s.add(m); });
-  const postM = new T.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 }), bulbM = new T.MeshBasicMaterial({ color: 0xffe2b0 });
-  const pool = flat(0xffd6a0, 0.2, true); pool.map = glowTex('255,214,160');
-  for (const x of [-9, -3, 3, 9]) {   // lamps on the far side only, so none stands in front of the plaza
-    const y = b.ymax + 1.0;
-    const p = new T.Mesh(new T.CylinderGeometry(0.045, 0.06, 2.6, 10), postM); p.position.set(x, 1.3, -y); p.castShadow = true; s.add(p);
-    const bl = new T.Mesh(new T.SphereGeometry(0.13, 14, 10), bulbM); bl.position.set(x, 2.65, -y); s.add(bl);
-    const pl = new T.Mesh(G.disc, pool); pl.scale.setScalar(2.4); pl.position.set(x, 0.003, -y); s.add(pl);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(16, 12); tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const floor = new T.Mesh(new T.PlaneGeometry(80, 60).rotateX(-HALF_PI), new T.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+  floor.position.z = -4; floor.receiveShadow = true; s.add(floor);
+
+  // the plaza's central inlay: two darker stone bands and a centre medallion
+  const inlay = (r0, r1, op) => { const m = new T.Mesh(ringGeo(r0, r1, [[0, TAU]], 40), flat(0x5c4a36, op)); m.position.y = 0.004; s.add(m); };
+  inlay(6.7, 7.3, 0.2); inlay(6.35, 6.45, 0.25); inlay(3.0, 3.3, 0.18);
+  const med = new T.Mesh(G.disc, flat(0x8a6f50, 0.16)); med.scale.setScalar(1.1); med.position.y = 0.004; s.add(med);
+
+  // lawns with a stone kerb, on the west, east and north sides
+  const grass = std(0x6f9b4e, 1), kerb = std(0xbdb3a3, 0.8);
+  const lawn = (x0, x1, y0, y1) => {
+    box(x1 - x0, 0.14, y1 - y0, kerb, (x0 + x1) / 2, (y0 + y1) / 2, 0);
+    box(x1 - x0 - 0.4, 0.16, y1 - y0 - 0.4, grass, (x0 + x1) / 2, (y0 + y1) / 2, 0);
+  };
+  lawn(-34, -17, -14, 26); lawn(17, 34, -14, 26); lawn(-17, 17, 16.5, 26);
+
+  // trees on the lawns: brown trunks, low-poly canopies in a few greens
+  const bark = std(0x6b4f3a, 0.9), leaves = [0x5e9447, 0x4f8a3e, 0x6ea350, 0x578f45].map(c0 => std(c0, 0.9, { flatShading: true }));
+  const crown = new T.IcosahedronGeometry(1, 1), trunk = new T.CylinderGeometry(0.11, 0.16, 1.9, 8);
+  let ti = 0;
+  const tree = (x, y, k) => {
+    const t1 = new T.Mesh(trunk, bark); t1.scale.setScalar(k); t1.position.set(x, 0.95 * k + 0.16, -y); t1.castShadow = true; s.add(t1);
+    const t2 = new T.Mesh(crown, leaves[ti++ % leaves.length]); t2.scale.set(1.35 * k, 1.5 * k, 1.35 * k);
+    t2.position.set(x, 2.55 * k + 0.16, -y); t2.rotation.y = ti; t2.castShadow = true; s.add(t2);
+  };
+  for (let y = -11; y <= 22; y += 4.4) { tree(-19.5, y, 1 + 0.12 * ((ti * 5) % 3)); tree(19.5, y + 2.2, 1 + 0.12 * ((ti * 7) % 3)); }
+  for (let x = -14; x <= 14; x += 4.7) tree(x, 19.5, 1.05 + 0.1 * ((ti * 3) % 3));
+
+  // fountain on the north side of the plaza
+  const stone = std(0xd3c9b8, 0.7), water = std(0x6fb9dd, 0.15, { metalness: 0.1, transparent: true, opacity: 0.9 });
+  const fx = 0, fy = 12.6;
+  const basin = new T.Mesh(new T.CylinderGeometry(2.3, 2.4, 0.5, 48), stone); basin.position.set(fx, 0.25, -fy); basin.castShadow = basin.receiveShadow = true; s.add(basin);
+  const pond = new T.Mesh(new T.CylinderGeometry(2.05, 2.05, 0.06, 48), water); pond.position.set(fx, 0.48, -fy); s.add(pond);
+  const pillar = new T.Mesh(new T.CylinderGeometry(0.22, 0.3, 1.1, 20), stone); pillar.position.set(fx, 1.0, -fy); pillar.castShadow = true; s.add(pillar);
+  const bowl = new T.Mesh(new T.CylinderGeometry(0.75, 0.45, 0.22, 32), stone); bowl.position.set(fx, 1.6, -fy); bowl.castShadow = true; s.add(bowl);
+  const jet = new T.Mesh(new T.ConeGeometry(0.16, 0.8, 16), new T.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.75 })); jet.position.set(fx, 2.1, -fy); s.add(jet);
+
+  // benches and lamps along the north edge, between the plaza and the fountain
+  const wood = std(0x9a6b43, 0.8), iron = std(0x3f4650, 0.55, { metalness: 0.4 });
+  for (const x of [-12, -6, 6, 12]) {
+    box(1.7, 0.08, 0.5, wood, x, 10.9, 0.42); box(1.7, 0.42, 0.07, wood, x, 11.15, 0.52);
+    box(0.08, 0.42, 0.45, iron, x - 0.7, 10.9, 0); box(0.08, 0.42, 0.45, iron, x + 0.7, 10.9, 0);
+  }
+  const bulbM = new T.MeshBasicMaterial({ color: 0xfff1d0 });
+  for (const x of [-15, -9, -3, 3, 9, 15]) {
+    const p = new T.Mesh(new T.CylinderGeometry(0.05, 0.07, 3.2, 10), iron); p.position.set(x, 1.6, -10.2); p.castShadow = true; s.add(p);
+    const bl = new T.Mesh(new T.SphereGeometry(0.16, 14, 10), bulbM); bl.position.set(x, 3.28, -10.2); s.add(bl);
   }
   wc.ego = makeRobot(); s.add(wc.ego);
-  wc.makeAgent = o => makePed(wc, o);
-  wc.updateAgent = walk;
+  // LABDAY: pedestrians (some pushing a stroller), dogs on a leash and motorbikes
+  wc.makeAgent = o => (o.type === 'dog' ? makeDog(wc, o) : o.type === 'moto' ? makeMoto(wc, o) : makePed(wc, o));
+  wc.updateAgent = (p, o, dts, dtWall) => (p.update ? p.update(p, o, dts, dtWall) : walk(p, o, dts, dtWall));
+  wc.afterAgents = () => aimLeashes(wc);
   wc.updateEgo = (x) => { wc.ego.position.set(x[0], 0, -x[1]); wc.ego.rotation.y = x[2]; };
 }
 
@@ -1365,7 +1707,11 @@ function use(key) {
 // ------------------------------------------------------------------ camera, labels, picking
 function applyCam(wc) {
   const k = wc.cam, ce = Math.cos(k.el), cm = wc.camera;
-  cm.position.set(k.tx + k.r * ce * Math.cos(k.az), k.r * Math.sin(k.el), -(k.ty + k.r * ce * Math.sin(k.az)));
+  // LABDAY: the field of view is vertical, so a narrow frame (the two-up page, a phone) sees little of the
+  // plaza; in the orbit view back the camera off as the frame narrows, and push the fog out with it.
+  const narrow = wc.key === 'unicycle' && k.mode !== 'follow' ? Math.max(1, 1.45 * H / W) : 1, r = k.r * narrow;
+  if (wc.scene.fog) { wc.scene.fog.near = wc.st.fog[0] * narrow; wc.scene.fog.far = wc.st.fog[1] * narrow; }
+  cm.position.set(k.tx + r * ce * Math.cos(k.az), r * Math.sin(k.el), -(k.ty + r * ce * Math.sin(k.az)));
   cm.lookAt(k.tx, wc.st.look, -k.ty); cm.updateMatrixWorld();
 }
 function setLabel(el, txt, cls, x, y, h) {
@@ -1485,6 +1831,7 @@ API.render = function (S, dtWall) {
   }
   for (const id of Array.from(wc.agents.keys())) if (!seen.has(id)) { dropAgent(wc, id); dirty = true; }
   if (dirty) { wc.pick = []; wc.agents.forEach(p => { wc.pick.push(...p.meshes); }); }
+  if (wc.afterAgents) wc.afterAgents();   // LABDAY: leashes need both the owner and the dog in place
   // own vehicle, its safety ring and turning circles
   wc.updateEgo(x);
   O.rs.position.set(x[0], Z.rs * y, -x[1]);

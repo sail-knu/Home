@@ -397,6 +397,8 @@
       this.raycaster = new THREE.Raycaster();
       this.tween = null; this.camMode = 'overview'; this.home = { cx: 10000, cy: 0, dist: 2000 };
       this.lastOwn = null;
+      // drawn hull length relative to the paper figures (700 m); set before ships are created
+      this.shipScale = 1;
       this.resize();
       this.ro = new ResizeObserver(() => this.resize());
       this.ro.observe(container);
@@ -468,6 +470,7 @@
       let v = this.vis.get(s.id);
       if (v) return v;
       const m = buildShip(this, new THREE.Color(s.color), s.id * 7 + 3);
+      m.group.scale.setScalar(this.shipScale);
       m.lights.forEach((l) => { l.material.opacity = 0.12 + 0.88 * this.lightsF; l.scale.setScalar(0.012 + 0.012 * this.lightsF); });
       this.scene.add(m.group);
       const zone = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.13, depthWrite: false }));
@@ -781,21 +784,21 @@
     updateWake(v, s, p, tNow) {
       const pts = s.wake;
       const out = v.wp, al = v.wa, N = v.N;
-      const cosp = Math.cos(p.psi), sinp = Math.sin(p.psi);
+      const cosp = Math.cos(p.psi), sinp = Math.sin(p.psi), k = this.shipScale, st = 330 * k;
       // newest first: current stern
-      const list = [[p.x - 330 * cosp, p.y - 330 * sinp, tNow, cosp, sinp]];
+      const list = [[p.x - st * cosp, p.y - st * sinp, tNow, cosp, sinp]];
       for (let i = pts.length - 1; i >= 0 && list.length < N; i--) {
         const q = pts[i], nx = i > 0 ? pts[i - 1] : q;
         let tx = q[0] - nx[0], ty = q[1] - nx[1];
         const tl = Math.hypot(tx, ty);
         if (tl > 1e-6) { tx /= tl; ty /= tl; } else { tx = cosp; ty = sinp; }
-        list.push([q[0] - 330 * tx, q[1] - 330 * ty, q[2], tx, ty]);
+        list.push([q[0] - st * tx, q[1] - st * ty, q[2], tx, ty]);
       }
       const maxAge = 560;
       for (let i = 0; i < N; i++) {
         const q = list[Math.min(i, list.length - 1)];
         const age = Math.max(0, tNow - q[2]);
-        const w = 55 + age * 0.32;
+        const w = (55 + age * 0.32) * k;
         const nx = -q[4], ny = q[3];
         const a = i < list.length ? 0.55 * Math.pow(Math.max(0, 1 - age / maxAge), 1.5) * Math.min(1, s.state[3] / 2) : 0;
         out[i * 6] = (q[0] + nx * w) * S; out[i * 6 + 1] = 0.45; out[i * 6 + 2] = -(q[1] + ny * w) * S;

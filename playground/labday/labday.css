@@ -137,3 +137,45 @@ details[open].card summary::after{content:"−"}
   .toast{white-space:normal;max-width:calc(100% - 24px);text-align:center}
 }
 @media (prefers-reduced-motion:reduce){.pill[data-s=collision],.pill[data-s=bad]{animation:none}}
+
+/* embed: a demo shown inside the two-up page (index.html); html.embed is set by each page when it is framed.
+   No header or paper line, and the scene fills the whole frame. */
+html.embed body{overflow:hidden}
+html.embed .top,html.embed .paper{display:none}
+html.embed .app{max-width:none;padding:0}
+html.embed .scene{border:0;border-radius:0;box-shadow:none}
+html.embed .scene-h{height:100vh!important}
+
+/* ---------- shared lab-day controls, so both demos look and work alike ----------
+   .ui-card   the settings card (top right of the scene): white, accent border, big type
+   .ui-panel  an information card (route map, ...) in the same family, without the accent border
+   .ui-row    one setting inside the card: .ui-head label with its value, then the control
+   .ui-range  a big slider; labday-ui.js paints its filled part through --fill
+   .ui-seg    two big buttons, the chosen one filled with the accent (.off turns red when chosen) */
+.hud.ui-card{top:12px;right:12px;width:300px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:18px;
+  border:2px solid var(--accent);border-radius:18px;box-shadow:0 10px 30px rgba(15,23,42,.18)}
+/* a little see-through so the scene shows behind it; :root outranks each page's own .hud background */
+:root .hud.ui-card{background:rgba(255,255,255,.7);backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2)}
+.hud.ui-panel{background:#ffffff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgba(15,23,42,.12)}
+.ui-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px;font-size:1.15rem;font-weight:700;color:var(--text)}
+.ui-head output{font:700 1.35rem var(--mono);color:var(--accent)}
+.ui-scale{display:flex;justify-content:space-between;margin-top:2px;font-size:.85rem;color:var(--muted)}
+.ui-range{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:0;background:transparent;cursor:pointer}
+.ui-range::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(to right,var(--accent) var(--fill,50%),#d5dde6 var(--fill,50%))}
+.ui-range::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-9px;border-radius:50%;background:#fff;border:5px solid var(--accent);box-shadow:0 2px 8px rgba(15,23,42,.3)}
+.ui-range::-moz-range-track{height:12px;border-radius:6px;background:#d5dde6}
+.ui-range::-moz-range-progress{height:12px;border-radius:6px;background:var(--accent)}
+.ui-range::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid var(--accent);box-shadow:0 2px 8px rgba(15,23,42,.3)}
+.ui-range:focus-visible{outline:3px solid rgba(2,132,199,.4);outline-offset:4px;border-radius:8px}
+.ui-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;background:rgba(15,23,42,.07);border-radius:14px}
+.ui-seg button{min-height:50px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:1.1rem;font-weight:700;line-height:1.2;cursor:pointer}
+.ui-seg button small{display:block;margin-top:2px;font-size:.78rem;font-weight:500;opacity:.85}
+.ui-seg button:hover{color:var(--text)}
+.ui-seg button.active{background:var(--accent);color:#ffffff;box-shadow:0 2px 8px rgba(2,132,199,.35)}
+.ui-seg button.off.active{background:var(--danger);color:#ffffff;box-shadow:0 2px 8px rgba(220,38,38,.3)}
+@media (max-width:720px){
+  .hud.ui-card{position:static;width:auto;flex-direction:row;flex-wrap:wrap;gap:14px;padding:14px;border:0;border-top:2px solid var(--accent);
+    border-radius:0;box-shadow:none}
+  :root .hud.ui-card{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}  /* below the scene: nothing to see through */
+  .ui-row{flex:1 1 220px}
+}

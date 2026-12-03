@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SAIL 랩 데이 체험</title>
+<meta name="description" content="SAIL 랩 데이 체험 데모 두 개를 한 화면에: 사람 많은 광장을 지나는 로봇(MMMPC)과 해상 교통 규칙을 지키는 배(COLREGs TC-CBF).">
+<style>
+/* two-up: both lab-day demos side by side (stacked on portrait screens).
+   Each demo is drawn at least 1000 px wide inside its frame and scaled to fit, so a half-width
+   column keeps the desktop layout instead of switching to the phone one. */
+:root{color-scheme:light;--bg:#e9edf2;--line:rgba(15,23,42,.12)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;height:100%;padding:10px}
+.cell{position:relative;overflow:hidden;border-radius:14px;border:1px solid var(--line);background:#dbe5ee;min-width:0;min-height:0}
+.cell iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;display:block}
+@media (max-aspect-ratio:1/1){.two{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+</style>
+</head>
+<body>
+<main class="two">
+  <div class="cell"><iframe src="mmmpc.html" title="어느 쪽으로 피할까? (MMMPC)" allow="fullscreen"></iframe></div>
+  <div class="cell"><iframe src="colregs.html" title="바다 위 교통 규칙 (COLREGs TC-CBF)" allow="fullscreen"></iframe></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  const MIN_W = 1000;   // the demos' desktop layout starts above 720 px; 1000 keeps their HUDs roomy
+  function fit() {
+    document.querySelectorAll('.cell').forEach(cell => {
+      const f = cell.querySelector('iframe'), w = cell.clientWidth, h = cell.clientHeight;
+      const s = Math.min(1, w / MIN_W);
+      f.style.width = (w / s) + 'px'; f.style.height = (h / s) + 'px'; f.style.transform = s < 1 ? `scale(${s})` : '';
+    });
+  }
+  new ResizeObserver(fit).observe(document.querySelector('.two'));
+  fit();
+})();
+</script>
+</body>
+</html>

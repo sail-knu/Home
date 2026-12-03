@@ -80,7 +80,7 @@
   function buildControls() {
     for (const key of Object.keys(SL)) { const el = $('#sl-' + key); if (el) el.innerHTML = SL[key].map(sliderHTML).join(''); }
     $('#weights').innerHTML = WEIGHTS.map((w) => `<label class="num"><span>${w.l}</span><input type="number" id="w-${w.k}" min="0" step="any" value="${P[w.k]}" inputmode="decimal"></label>`).join('');
-    $('#toggles').innerHTML = TOGGLES.map((t) => `<label class="tg"><input type="checkbox" id="t-${t.k}" ${ui.show[t.k] ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span class="tx"><b>${t.l}</b><small>${t.d}</small></span><span class="swatch lab sw-${t.sw}" aria-hidden="true"></span></label>`).join('');
+    $('#toggles').innerHTML = TOGGLES.map((t) => `<label class="tg" title="${t.d}"><input type="checkbox" id="t-${t.k}" ${ui.show[t.k] ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span class="tx"><b>${t.l}</b></span><span class="swatch lab sw-${t.sw}" aria-hidden="true"></span></label>`).join('');
     $('#speeds').innerHTML = SPEEDS.map((s) => `<button type="button" class="chip" data-speed="${s}" aria-pressed="${s === ui.speed}">×${s}</button>`).join('');
     $('#scen').innerHTML = TC.ROBOT_SCENARIOS.map((s) => `<button type="button" class="stab" data-sc="${s.key}">${esc(s.label)}</button>`).join('');
 
@@ -107,15 +107,12 @@
       $$('.pane').forEach((p) => { p.hidden = p.id !== b.getAttribute('aria-controls'); });
     }));
     $('#aheadOnly').addEventListener('change', (e) => { P.aheadOnly = e.target.checked; paramsChanged(); });
-    $('#latch').addEventListener('change', (e) => { P.latch = e.target.checked; sim.robots.forEach((r) => { r.latch = null; }); paramsChanged(); });
-    $('#exactRdot').addEventListener('change', (e) => { P.exactRdot = e.target.checked; paramsChanged(); });
     $('#btnPlay').addEventListener('click', togglePlay);
     $('#btnStep').addEventListener('click', () => stepBy(10));
     $('#btnReset').addEventListener('click', () => loadScenario(ui.sc.key, true));
     $('#btnRandom').addEventListener('click', () => { ui.seed = (ui.seed * 48271) % 2147483647; loadScenario('random'); });
     $('#btnDefaults').addEventListener('click', restoreDefaults);
     $('#btnHome').addEventListener('click', () => setCam(ui.cam));
-    $('#btnBench').addEventListener('click', runBenchmark);
     $('#robBody').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) select(+tr.dataset.id); });
   }
   function syncLegend() { $$('.hud-legend [data-k]').forEach((el) => { el.hidden = !ui.show[el.dataset.k]; }); }
@@ -125,7 +122,7 @@
     for (const k of Object.keys(d)) if (k !== 'filter') P[k] = d[k];
     for (const key of ['ctl', 'guid', 'risk']) for (const s of SL[key]) setSlider(s.k, P[s.k]);
     WEIGHTS.forEach((w) => { $('#w-' + w.k).value = P[w.k]; });
-    $('#aheadOnly').checked = P.aheadOnly; $('#latch').checked = P.latch; $('#exactRdot').checked = P.exactRdot;
+    $('#aheadOnly').checked = P.aheadOnly;
     syncSeg('[data-side]', $(`[data-side="${P.sideRule}"]`));
     sim.robots.forEach((r) => { r.latch = null; });
     paramsChanged();
@@ -301,30 +298,6 @@
     const pill = $('#sPill'); pill.textContent = state; pill.className = 'pill ' + cls;
   }
 
-  /* ---------- benchmark ---------- */
-  function runBenchmark() {
-    const btn = $('#btnBench'), table = $('#bench'), body = table.querySelector('tbody');
-    btn.disabled = true; btn.textContent = 'Running…'; body.innerHTML = ''; table.hidden = false;
-    const jobs = [];
-    for (const sc of TC.ROBOT_SCENARIOS) if (sc.n) for (const rule of ['all', 'colregs']) jobs.push([sc, rule]);
-    const step = () => {
-      const job = jobs.shift();
-      if (!job) { btn.disabled = false; btn.textContent = 'Run all scenarios'; return; }
-      const [sc, rule] = job;
-      const Q = Object.assign({}, P, { sideRule: rule });
-      const n = ui.counts[sc.key] != null ? ui.counts[sc.key] : sc.n;
-      const s = new TC.RobotSim(Q);
-      s.load(sc.build(n, ui.seed).map((d, i) => ({ ...d, uid: i + 1 })), { tf: sc.tf });
-      while (s.t < s.tf && s.stats.doneT == null && !(s.stats.deadlock && s.stats.still > 6)) s.step();
-      const a = s.robots.filter((r) => r.arrived).length;
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${esc(sc.label)} · ${n}</td><td>${rule === 'all' ? 'every risky' : 'COLREGs'}</td><td>${a}/${n}${s.stats.deadlock ? ' · deadlock' : ''}</td><td class="n">${s.stats.doneT != null ? s.stats.doneT.toFixed(1) : '—'}</td><td class="n">${f2(s.stats.minSep)}</td><td class="n${s.stats.contacts ? ' neg' : ''}">${s.stats.contacts}</td>`;
-      body.appendChild(tr);
-      setTimeout(step, 0);
-    };
-    setTimeout(step, 30);
-  }
-
   /* ---------- picking ---------- */
   function pickRobot(p) {
     let best = null, bd = 0.35;
@@ -428,7 +401,7 @@
       else if (['1', '2', '3', '4'].includes(e.key)) setCam(['orbit', 'top', 'follow', 'eye'][+e.key - 1]);
     });
     setPlaying(!reduceMotion);
-    mode.app = TC.app = { sim, ui, world, loadScenario, setCam, setTool, addRobot, stepBy, setPlaying, select, runBenchmark };
+    mode.app = TC.app = { sim, ui, world, loadScenario, setCam, setTool, addRobot, stepBy, setPlaying, select };
   }
 
   /* Mode API used by main.js: both playgrounds share one page, only the visible one runs. */
