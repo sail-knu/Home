@@ -1,0 +1,1191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TC-CBF Playground</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Interactive companion to the TCST paper: turning circle-based control barrier function (TC-CBF) with MPC, compared live against ED-CBF and distance constraints.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a research playground shown to colleagues and reviewers
+   IDEA the paper's own ASV test basin: a live 3D harbour where both MPC controllers sail the same course
+   PICTURE full-bleed WebGL scene with turning circles, restricted regions (h<0) and MPC predictions drawn on the water
+   COLOUR sea blue ground, Heron yellow for the proposed TC-CBF, magenta for ED-CBF, signal red for obstacles
+   TYPE IBM Plex Sans 600 + IBM Plex Sans, tabular figures for readouts
+   LAYOUT laptop: scene fills the screen, controls left, controllers and results right, time plots along the bottom;
+          phone: sticky scene on top, panels stacked beneath */
+:root{color-scheme:light dark;
+  --bg:light-dark(#dbe9ef,#081117);
+  --panel:light-dark(#ffffff,#0e1a21);
+  --panel-a:light-dark(rgba(255,255,255,.90),rgba(12,22,29,.88));
+  --ink:light-dark(#0c1a21,#e5eef2);
+  --muted:light-dark(#4e606a,#94a8b2);
+  --line:light-dark(#d3dde2,#22343e);
+  --chip:light-dark(#eef3f5,#14242d);
+  --tc:light-dark(#9c6f00,#ffc400);
+  --ed:light-dark(#c0287a,#ff5fae);
+  --dc:light-dark(#4a8500,#9be22d);
+  --obs:light-dark(#cf2f24,#ff5a4e);
+  --focus:light-dark(#0b6bcb,#5cb6ff);
+  --good:light-dark(#11795a,#3fd3a0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+#app{--ph:188px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#app{position:fixed;inset:0}
+#stage{position:absolute;inset:0;overflow:hidden;background:var(--bg)}
+#gl{display:block;width:100%;height:100%;touch-action:none}
+.panel{background:var(--panel-a);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+#left{position:absolute;top:16px;left:16px;width:300px;max-height:calc(100% - 32px);overflow:auto;padding:16px}
+#right{position:absolute;top:16px;right:16px;width:336px;max-height:calc(100% - 32px);overflow:auto;padding:16px}
+#plots{position:absolute;left:332px;right:368px;bottom:16px;height:var(--ph);padding:10px 12px 8px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:1380px){#app{--ph:250px}#plots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#hud{position:absolute;top:16px;left:332px;right:368px;display:flex;justify-content:center;pointer-events:none}
+.hudbox{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center;padding:7px 12px;border-radius:12px;background:var(--panel-a);border:1px solid var(--line);font-variant-numeric:tabular-nums;pointer-events:auto}
+.hudbox b{font-weight:600}
+#hint{position:absolute;left:340px;bottom:calc(var(--ph) + 28px);max-width:calc(100% - 340px - 376px - 250px);padding:6px 12px;border-radius:10px;background:var(--panel-a);border:1px solid var(--line);color:var(--muted);font-size:13px;pointer-events:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;transform:translate(-50%,-100%);padding:2px 7px;border-radius:7px;font-size:12px;font-weight:600;white-space:nowrap;color:#10161a;font-variant-numeric:tabular-nums;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.tag.goal{background:#fff;color:#10161a}
+h1{font-size:26px;line-height:1.08;letter-spacing:-.02em;margin:0 0 6px;font-weight:700}
+.sub{color:var(--muted);margin:0 0 12px;font-size:13px}
+h2{font-size:13px;font-weight:600;margin:16px 0 7px;color:var(--ink)}
+h2:first-child{margin-top:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--chip);border-radius:10px}
+.seg button{flex:1 1 auto;border:0;background:transparent;padding:7px 9px;border-radius:8px;font-size:13px;line-height:1.2;color:var(--muted);min-height:34px;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.btn{border:1px solid var(--line);background:var(--panel);padding:7px 11px;border-radius:9px;font-size:13px;min-height:34px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:600}
+.note{color:var(--muted);font-size:13px;margin:7px 0 0}
+.ctrl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;padding:9px 10px;border:1px solid var(--line);border-radius:11px;margin-bottom:6px;background:var(--panel);cursor:pointer}
+.ctrl input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--c)}
+.ctrl .nm{font-weight:600;display:flex;align-items:center;gap:7px}
+.ctrl .nm i{width:10px;height:10px;border-radius:3px;background:var(--c);display:inline-block}
+.ctrl .ds{grid-column:2;color:var(--muted);font-size:12.5px}
+.ctrl .live{grid-column:2;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ctrl[data-off=true]{opacity:.55}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:4px 0 10px}
+.tabs button{border:0;background:none;padding:7px 9px 8px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink);font-weight:600}
+.prm{margin:0 0 10px}
+.prm label{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.prm label output{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.prm .ex{color:var(--muted);font-size:12.5px;margin-top:1px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:2px 0 0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ink);margin-top:-6px;border:2px solid var(--panel)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:2px solid var(--panel)}
+.chk{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:5px 0;cursor:pointer}
+.chk input{margin:2px 0 0;width:15px;height:15px;accent-color:var(--ink);flex:none}
+.chk span small{display:block;color:var(--muted);font-size:12.5px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--muted);font-size:12.5px}
+td b{font-weight:700}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:0}
+.chart{position:relative;min-height:0;display:flex;flex-direction:column}
+.chart .ct{font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
+.chart .ct span{color:var(--muted);font-weight:400}
+.chart canvas{flex:1;width:100%;min-height:0;display:block}
+#about{position:fixed;inset:0;background:rgba(5,12,16,.45);display:flex;justify-content:flex-end;z-index:5}
+#about .sheet{width:min(640px,100%);height:100%;overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:28px max(28px,env(safe-area-inset-right,0px)) 40px 28px}
+#about h3{font-size:22px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
+#about h4{font-size:15px;margin:22px 0 6px}
+#about p,#about li{font-size:15px;line-height:1.6}
+.eq{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:17px;background:var(--chip);border-radius:10px;padding:10px 14px;margin:8px 0;overflow-x:auto;white-space:nowrap}
+.eq i{font-style:italic}
+.close{position:sticky;top:0;float:right}
+.statechip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.statechip i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.bad{color:var(--obs);font-weight:600}
+.ok{color:var(--good);font-weight:600}
+#toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:8px 14px;border-radius:10px;background:var(--ink);color:var(--panel);font-size:13px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+#camseg{position:absolute;right:376px;bottom:calc(var(--ph) + 28px)}
+#camseg .seg{background:var(--panel-a);border:1px solid var(--line)}
+@media (pointer:coarse){.seg button,.btn{min-height:42px}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+/* stacked layout for narrow screens */
+@media (max-width:1180px){
+  body{overflow:auto}
+  #app{position:static;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:0 max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
+  #stage{position:sticky;top:0;grid-column:1/-1;height:max(56svh,320px);margin:0 calc(-1*max(16px,env(safe-area-inset-left,0px)));z-index:2}
+  #left,#right,#plots{position:static;width:auto;max-height:none}
+  #plots{grid-column:1/-1;height:auto;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chart{height:150px}
+  #hud{left:12px;right:12px;top:10px}
+  #hint{left:12px;bottom:12px;max-width:calc(100% - 24px - 240px)}
+  #camseg{right:12px;bottom:12px}
+}
+@media (max-width:720px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  #stage{height:max(52svh,300px)}
+  #plots{grid-template-columns:minmax(0,1fr)}
+  #hint{display:none}
+  .hudbox{font-size:12.5px}
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="stage">
+    <canvas id="gl" aria-label="3D simulation of the vehicles, obstacles and barrier regions"></canvas>
+    <div id="labels"></div>
+    <div id="hud"><div class="hudbox" id="hudbox"></div></div>
+    <div id="hint"></div>
+    <div id="camseg"><div class="seg" role="group" aria-label="Camera">
+      <button data-cam="follow" aria-pressed="true">Follow</button>
+      <button data-cam="overview" aria-pressed="false">Overview</button>
+      <button data-cam="chase" aria-pressed="false">Chase</button>
+      <button data-cam="top" aria-pressed="false">Top</button>
+    </div></div>
+    <div id="toast" role="status"></div>
+  </div>
+
+  <aside id="left" class="panel">
+    <h1>TC-CBF Playground</h1>
+    <p class="sub">Turning circle-based control barrier function with MPC for nonholonomic vehicles, solved live in your browser at 10&nbsp;Hz.</p>
+    <div class="row"><button class="btn" id="aboutBtn">How TC-CBF works</button></div>
+
+    <h2>Vehicle</h2>
+    <div class="seg" id="vehSeg" role="group" aria-label="Vehicle">
+      <button data-v="heron" aria-pressed="true">Heron ASV</button>
+      <button data-v="unicycle" aria-pressed="false">Unicycle UGV</button>
+    </div>
+    <p class="note" id="vehNote"></p>
+
+    <h2>Scenario</h2>
+    <div class="seg" id="scSeg" role="group" aria-label="Scenario">
+      <button data-s="static" aria-pressed="true">Static</button>
+      <button data-s="headon" aria-pressed="false">Head-on</button>
+      <button data-s="overtaking" aria-pressed="false">Overtaking</button>
+      <button data-s="multi" aria-pressed="false">Traffic</button>
+      <button data-s="random" aria-pressed="false">Random</button>
+    </div>
+    <div id="rndBox" hidden>
+      <div class="prm" style="margin-top:10px"><label for="rndCount">Obstacles <output id="rndCountO"></output></label><input type="range" id="rndCount" min="3" max="30" step="1"></div>
+      <div class="prm"><label for="rndCap">Max obstacle speed <output id="rndCapO"></output></label><input type="range" id="rndCap" min="0" max="1.5" step="0.05"></div>
+      <button class="btn" id="reroll">New random layout</button>
+    </div>
+
+    <h2>Tool</h2>
+    <div class="seg" id="toolSeg" role="group" aria-label="Tool">
+      <button data-t="orbit" aria-pressed="true">Move</button>
+      <button data-t="goal" aria-pressed="false">Set goal</button>
+      <button data-t="add" aria-pressed="false">Add obstacle</button>
+      <button data-t="remove" aria-pressed="false">Remove</button>
+    </div>
+    <div id="addBox" hidden>
+      <div class="prm" style="margin-top:10px"><label for="newR">New obstacle radius <output id="newRO"></output></label><input type="range" id="newR" min="0.5" max="6" step="0.1"></div>
+    </div>
+
+    <h2>Playback</h2>
+    <div class="row">
+      <button class="btn primary" id="play">Pause</button>
+      <button class="btn" id="replay">Replay</button>
+      <button class="btn" id="step">Step 0.1 s</button>
+    </div>
+    <div class="seg" id="spdSeg" role="group" aria-label="Simulation speed" style="margin-top:8px">
+      <button data-x="0.5" aria-pressed="false">×0.5</button>
+      <button data-x="1" aria-pressed="false">×1</button>
+      <button data-x="2" aria-pressed="true">×2</button>
+      <button data-x="4" aria-pressed="false">×4</button>
+      <button data-x="8" aria-pressed="false">×8</button>
+    </div>
+
+    <h2>Overlays</h2>
+    <label class="chk"><input type="checkbox" id="ovCircles" checked><span>Turning circles<small>Left/right circles of radius R = V / r<sub>max</sub>; red when that side is blocked</small></span></label>
+    <label class="chk"><input type="checkbox" id="ovRegions" checked><span>Restricted regions (h &lt; 0)<small>Where the barrier would be violated at the vehicle's current speed and course</small></span></label>
+    <label class="chk"><input type="checkbox" id="ovPred" checked><span>MPC predicted trajectory</span></label>
+    <label class="chk"><input type="checkbox" id="ovTrails" checked><span>Trails and labels</span></label>
+  </aside>
+
+  <aside id="right" class="panel">
+    <h2>Controllers on the course</h2>
+    <label class="ctrl" style="--c:var(--tc)" data-k="TC"><input type="checkbox" data-c="TC" checked><span class="nm"><i></i>MPC-TCCBF <span style="font-weight:400;color:var(--muted)">proposed</span></span><span class="ds">Turning-circle barrier: keeps one escape circle free</span><span class="live" id="liveTC"></span></label>
+    <label class="ctrl" style="--c:var(--ed)" data-k="ED"><input type="checkbox" data-c="ED" checked><span class="nm"><i></i>MPC-EDCBF</span><span class="ds">Euclidean-distance barrier, h<sub>e</sub> = ḣ + αh</span><span class="live" id="liveED"></span></label>
+    <label class="ctrl" style="--c:var(--dc)" data-k="DC" data-off="true"><input type="checkbox" data-c="DC"><span class="nm"><i></i>MPC-DC</span><span class="ds">Distance constraint only; needs a long horizon</span><span class="live" id="liveDC"></span></label>
+
+    <h2>Parameters</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="mpc" aria-selected="true">MPC</button>
+      <button role="tab" data-tab="tc" aria-selected="false">TC-CBF</button>
+      <button role="tab" data-tab="ed" aria-selected="false">ED-CBF</button>
+      <button role="tab" data-tab="dc" aria-selected="false">DC</button>
+    </div>
+    <div id="prmBox"></div>
+    <div class="row"><button class="btn" id="paperDefaults">Reset to paper settings</button></div>
+
+    <h2>Run metrics</h2>
+    <div class="scroll"><table id="metrics"><thead><tr><th>Controller</th><th>t<sub>a</sub> s</th><th>e<sub>speed</sub></th><th>e<sub>cte</sub></th><th>min clr.</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">t<sub>a</sub> arrival time, e<sub>speed</sub> mean |u − u<sub>r</sub>| in m/s, e<sub>cte</sub> mean cross-track error in m, min clr. smallest distance to the safety boundary o<sub>r</sub> + R<sub>s</sub> in m. Best value in bold.</p>
+  </aside>
+
+  <section id="plots" class="panel" aria-label="Time histories">
+    <div class="chart"><div class="ct">Speed u <span>m/s</span></div><canvas id="cV"></canvas></div>
+    <div class="chart"><div class="ct">Barrier h <span>own CBF</span></div><canvas id="cH"></canvas></div>
+    <div class="chart"><div class="ct">Clearance <span>m</span></div><canvas id="cD"></canvas></div>
+    <div class="chart"><div class="ct">Yaw rate r <span>rad/s</span></div><canvas id="cR"></canvas></div>
+  </section>
+
+  <div id="about" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+      <button class="btn close" id="aboutClose">Close</button>
+      <h3 id="aboutTitle">Turning Circle-based Control Barrier Function for Efficient Collision Avoidance in Nonholonomic Vehicles</h3>
+      <p style="color:var(--muted);margin:0">Changyu Lee, Kiyong Park, Jinwhan Kim · KAIST Mechanical Engineering</p>
+      <p>Euclidean-distance CBFs look only at the closest distance to an obstacle and ignore the vehicle's heading. For a nonholonomic vehicle that cannot slide sideways, this marks safe water as dangerous and forces needless braking or hard turns. TC-CBF instead asks whether the vehicle could still escape by turning: it draws the two turning circles set by the current speed, heading and maximum turn rate, and keeps at least one of them clear of the obstacle.</p>
+
+      <h4>Turning circles</h4>
+      <div class="eq">R = <i>u</i> / <i>r</i><sub>max</sub>, &nbsp; (<i>x</i><sub>tr</sub>, <i>y</i><sub>tr</sub>) = (<i>x</i> + R cos(ψ − π/2), <i>y</i> + R sin(ψ − π/2)), &nbsp; (<i>x</i><sub>tl</sub>, <i>y</i><sub>tl</sub>) = (<i>x</i> + R cos(ψ + π/2), <i>y</i> + R sin(ψ + π/2))</div>
+      <h4>Barrier</h4>
+      <div class="eq"><i>h</i><sub>tr</sub> = <i>d</i><sub>r</sub> − (<i>o</i><sub>r</sub> + <i>R</i><sub>s</sub> + R), &nbsp; <i>h</i><sub>tl</sub> = <i>d</i><sub>l</sub> − (<i>o</i><sub>r</sub> + <i>R</i><sub>s</sub> + R)</div>
+      <div class="eq"><i>h</i><sub>t</sub> = max(<i>h</i><sub>tr</sub>, <i>h</i><sub>tl</sub>) ≈ (1/<i>k</i>) ln((e<sup><i>k h</i><sub>tr</sub></sup> + e<sup><i>k h</i><sub>tl</sub></sup>)/2)</div>
+      <p>If the smooth max is non-negative, the two side barriers can never be negative at the same time, so one escape turn always stays open. For the ASV the same construction uses speed over ground V and course over ground ψ<sub>w</sub> = ψ + β.</p>
+      <h4>MPC-TCCBF</h4>
+      <div class="eq">min Σ ‖x<sub>i</sub> − r<sub>i</sub>‖²<sub>Q</sub> + ‖u<sub>i</sub>‖²<sub>R</sub> + ‖Δu<sub>i</sub>‖²<sub>R<sub>d</sub></sub> + ‖x<sub>N</sub> − r<sub>N</sub>‖²<sub>P</sub> &nbsp; s.t. &nbsp; <i>h</i><sub>t</sub>(x<sub>i+1</sub>) ≥ (1 − α<sub>t</sub>) <i>h</i><sub>t</sub>(x<sub>i</sub>)</div>
+      <h4>Baseline: ED-CBF</h4>
+      <div class="eq"><i>h</i> = ‖p − o‖ − (<i>o</i><sub>r</sub> + <i>R</i><sub>s</sub>), &nbsp; <i>h</i><sub>e</sub> = ḣ + α<i>h</i>, &nbsp; <i>h</i><sub>e</sub>(x<sub>i+1</sub>) ≥ (1 − α<sub>e</sub>) <i>h</i><sub>e</sub>(x<sub>i</sub>)</div>
+      <p>h<sub>e</sub> is effectively a cap on the speed toward the obstacle, so the vehicle must brake whenever turning alone cannot meet it. Its restricted region is widest across the vehicle's heading, exactly where a turning vehicle wants to pass.</p>
+
+      <h4>Results reported in the paper</h4>
+      <div class="scroll"><table>
+        <thead><tr><th>Scenario</th><th>Controller</th><th>t<sub>a</sub> s</th><th>e<sub>speed</sub></th><th>e<sub>cte</sub></th></tr></thead>
+        <tbody>
+          <tr><td colspan="5" style="text-align:left;font-weight:600;padding-top:10px">Unicycle simulation</td></tr>
+          <tr><td>Static</td><td>MPC-EDCBF</td><td>21.6</td><td>0.088</td><td>1.273</td></tr>
+          <tr><td></td><td>MPC-TCCBF</td><td><b>20.4</b></td><td><b>0.005</b></td><td><b>0.962</b></td></tr>
+          <tr><td>Head-on</td><td>MPC-EDCBF</td><td>26.9</td><td>0.107</td><td>0.889</td></tr>
+          <tr><td></td><td>MPC-TCCBF</td><td><b>25.5</b></td><td><b>0.019</b></td><td><b>0.659</b></td></tr>
+          <tr><td>Overtaking</td><td>MPC-EDCBF</td><td>21.3</td><td>0.087</td><td>0.916</td></tr>
+          <tr><td></td><td>MPC-TCCBF</td><td><b>20.1</b></td><td><b>0.002</b></td><td><b>0.450</b></td></tr>
+          <tr><td colspan="5" style="text-align:left;font-weight:600;padding-top:10px">Heron ASV experiments</td></tr>
+          <tr><td>Static</td><td>MPC-EDCBF</td><td>45.4</td><td>0.124</td><td>1.765</td></tr>
+          <tr><td></td><td>MPC-TCCBF</td><td><b>41.0</b></td><td><b>0.040</b></td><td><b>1.623</b></td></tr>
+          <tr><td>Head-on</td><td>MPC-EDCBF</td><td>42.2</td><td>0.097</td><td>2.014</td></tr>
+          <tr><td></td><td>MPC-TCCBF</td><td><b>38.8</b></td><td><b>0.051</b></td><td><b>1.453</b></td></tr>
+          <tr><td>Overtaking</td><td>MPC-EDCBF</td><td>46.8</td><td>0.133</td><td>2.113</td></tr>
+          <tr><td></td><td>MPC-TCCBF</td><td><b>40.7</b></td><td><b>0.063</b></td><td><b>1.776</b></td></tr>
+        </tbody></table></div>
+
+      <h4>What runs on this page</h4>
+      <ul>
+        <li>Unicycle UGV: x = [x, y, ψ, u], inputs [r, a]; paper weights Q = diag(0, 2, 25, 100), R = diag(50, 50), R<sub>d</sub> = diag(5, 5), N = 10, u<sub>r</sub> = 2 m/s.</li>
+        <li>Heron ASV: Fossen 3-DOF model with the identified Heron coefficients, differential thrusters F<sub>l</sub>, F<sub>r</sub> ∈ [−8, 25] N, N = 20, u<sub>r</sub> = 0.9 m/s, r<sub>max</sub> = 0.2, α = 1, α<sub>t</sub> = 0.02, α<sub>e</sub> = 0.015.</li>
+        <li>Solver: single-shooting nonlinear MPC, Gauss–Newton with Levenberg–Marquardt damping and projected input bounds, RK4 at 0.1 s. Barrier constraints are softened with a quadratic penalty (ρ = 10<sup>5</sup>), as the acados implementation used slack weights.</li>
+        <li>Obstacles astern whose range is opening are dropped from the constraint set, as in the paper's overtaking code.</li>
+      </ul>
+      <p style="color:var(--muted)">The browser solver is not acados and the Heron thrust-rate weight is retuned, so the live table reproduces the paper's trend rather than its exact numbers.</p>
+    </div>
+  </div>
+  <div hidden id="sw"><i data-k="TC" style="color:var(--tc)"></i><i data-k="ED" style="color:var(--ed)"></i><i data-k="DC" style="color:var(--dc)"></i><i data-k="ink" style="color:var(--ink)"></i><i data-k="muted" style="color:var(--muted)"></i><i data-k="line" style="color:var(--line)"></i><i data-k="obs" style="color:var(--obs)"></i></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="tccbf-core.js"></script>
+<script>
+{
+const T = window.TCCBF;
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const ORDER = ['TC', 'ED', 'DC'];
+const NAMES = { TC: 'MPC-TCCBF', ED: 'MPC-EDCBF', DC: 'MPC-DC' };
+const HEX = { TC: 0xffc400, ED: 0xff4fa3, DC: 0x8fe000 };
+const CSSHEX = { TC: '#ffc400', ED: '#ff4fa3', DC: '#8fe000' };
+
+/* ------------------------------------------------------------ state */
+const S = {
+  vehicle: 'heron', scen: 'static',
+  ctrls: { TC: true, ED: true, DC: false },
+  P: { heron: T.cloneP(T.DEFAULTS.heron), unicycle: T.cloneP(T.DEFAULTS.unicycle) },
+  rnd: { seed: 11, count: { heron: 12, unicycle: 14 }, cap: { heron: 0.35, unicycle: 0.8 } },
+  newR: { heron: 3, unicycle: 1.5 },
+  tool: 'orbit', speed: 2, playing: true, cam: 'follow', tab: 'mpc',
+  ov: { circles: true, regions: true, pred: true, trails: true },
+};
+const VEH_NOTE = {
+  heron: 'Clearpath Heron catamaran (1.35 m), Fossen 3-DOF dynamics with differential thrusters, as in the paper\'s field experiments.',
+  unicycle: 'Kinematic unicycle with turn-rate and acceleration inputs, as in the paper\'s simulation study (u_r = 2 m/s).',
+};
+const HINTS = {
+  orbit: 'Drag to orbit, right-drag to pan, scroll to zoom. Drag an obstacle or the goal flag to move it.',
+  goal: 'Click anywhere to send every vehicle to a new goal.',
+  add: 'Click to drop an obstacle. Drag while dropping to give it a velocity.',
+  remove: 'Click an obstacle to remove it.',
+};
+
+/* ------------------------------------------------------------ three setup */
+const stage = $('#stage'), canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 2000);
+camera.position.set(20, 40, 60);
+
+// tool pointer handler is registered before OrbitControls so it runs first
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function pick(ev) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(groundPlane, hit)) return null;
+  return { x: hit.x, y: -hit.z };
+}
+let drag = null;
+canvas.addEventListener('pointerdown', ev => {
+  if (ev.button !== 0) return;
+  const p = pick(ev); if (!p) return;
+  if (S.tool === 'orbit') {
+    const o = nearestObstacle(p, 0.6);
+    if (o) { drag = { kind: 'obs', o, dx: o.x - p.x, dy: o.y - p.y }; controls.enabled = false; canvas.setPointerCapture(ev.pointerId); return; }
+    if (Math.hypot(p.x - goal.x, p.y - goal.y) < goalRadius() * 1.6) { drag = { kind: 'goal' }; controls.enabled = false; canvas.setPointerCapture(ev.pointerId); return; }
+  } else if (S.tool === 'add') {
+    const o = world.addObstacle({ x: p.x, y: p.y, r: S.newR[S.vehicle], vx: 0, vy: 0 });
+    o.px = o.x; o.py = o.y;
+    drag = { kind: 'add', o, sx: p.x, sy: p.y }; controls.enabled = false; canvas.setPointerCapture(ev.pointerId);
+  } else {
+    drag = { kind: 'click', x: ev.clientX, y: ev.clientY, p };
+  }
+});
+canvas.addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const p = pick(ev); if (!p) return;
+  if (drag.kind === 'obs') { drag.o.x = drag.o.px = p.x + drag.dx; drag.o.y = drag.o.py = p.y + drag.dy; }
+  else if (drag.kind === 'goal') { goal.x = p.x; goal.y = p.y; }
+  else if (drag.kind === 'add') {
+    const vx = (p.x - drag.sx) / 5, vy = (p.y - drag.sy) / 5, sp = Math.hypot(vx, vy), cap = S.vehicle === 'heron' ? 1.2 : 2.5;
+    const k = sp > cap ? cap / sp : 1;
+    drag.o.vx = sp < 0.04 ? 0 : vx * k; drag.o.vy = sp < 0.04 ? 0 : vy * k;
+  }
+});
+function endDrag(ev) {
+  if (!drag) return;
+  if (drag.kind === 'goal') setGoal(goal.x, goal.y);
+  if (drag.kind === 'click' && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 6) {
+    if (S.tool === 'goal') setGoal(drag.p.x, drag.p.y);
+    if (S.tool === 'remove') { const o = nearestObstacle(drag.p, 1.0); if (o) { world.obs = world.obs.filter(q => q !== o); toast('Obstacle removed'); } }
+  }
+  if (drag.kind === 'add') toast(drag.o.vx || drag.o.vy ? 'Moving obstacle added' : 'Static obstacle added');
+  drag = null; controls.enabled = true;
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 3;
+controls.maxDistance = 400;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 0.85);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+sun.position.set(-30, 60, 40);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 220 });
+sun.shadow.bias = -0.0005;
+scene.add(sun); scene.add(sun.target);
+
+/* ------------------------------------------------------------ shaders */
+const VS_WORLD = `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
+const waterMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uGrid: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(-0.4, 0.8, 0.5).normalize() }, uSpec: { value: 0.6 }, uFogNear: { value: 120 }, uFogFar: { value: 420 } },
+  vertexShader: VS_WORLD, extensions: { derivatives: true },
+  fragmentShader: `
+    uniform float uTime, uSpec, uFogNear, uFogFar; uniform vec3 uDeep, uShallow, uSky, uFog, uGrid, uSunDir; varying vec3 vW;
+    vec2 wave(vec2 p, vec2 d, float k, float a, float w){ float ph = k*dot(d,p) + w*uTime; return a*k*cos(ph)*d; }
+    void main(){
+      vec2 p = vW.xz;
+      vec2 g = wave(p, normalize(vec2(1.0,0.35)), 0.9, 0.05, 1.3) + wave(p, normalize(vec2(-0.4,1.0)), 1.7, 0.025, 1.9)
+             + wave(p, normalize(vec2(0.8,-0.6)), 3.1, 0.012, 2.6) + wave(p, normalize(vec2(-1.0,-0.2)), 0.45, 0.06, 0.8);
+      vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+      vec3 v = normalize(cameraPosition - vW);
+      float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+      vec3 col = mix(uDeep, uShallow, clamp(0.45 + 2.5*(g.x+g.y), 0.0, 1.0));
+      col = mix(col, uSky, fres*0.55);
+      float sp = pow(max(dot(reflect(-uSunDir, n), v), 0.0), 120.0);
+      col += vec3(1.0)*sp*uSpec;
+      vec2 q = p/10.0; vec2 gr = abs(fract(q - 0.5) - 0.5)/fwidth(q);
+      float ln = 1.0 - min(min(gr.x, gr.y), 1.0);
+      float dist = length(cameraPosition - vW);
+      col = mix(col, uGrid, ln*0.22*(1.0 - smoothstep(40.0, 220.0, dist)));
+      col = mix(col, uFog, smoothstep(uFogNear, uFogFar, dist));
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+const floorMat = new THREE.ShaderMaterial({
+  uniforms: { uBase: { value: new THREE.Color() }, uMinor: { value: new THREE.Color() }, uMajor: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uFogNear: { value: 120 }, uFogFar: { value: 420 } },
+  vertexShader: VS_WORLD, extensions: { derivatives: true },
+  fragmentShader: `
+    uniform vec3 uBase, uMinor, uMajor, uFog; uniform float uFogNear, uFogFar; varying vec3 vW;
+    float grid(vec2 p, float s){ vec2 q = p/s; vec2 g = abs(fract(q-0.5)-0.5)/fwidth(q); return 1.0 - min(min(g.x,g.y),1.0); }
+    void main(){
+      vec2 p = vW.xz; float dist = length(cameraPosition - vW);
+      vec3 col = uBase;
+      col = mix(col, uMinor, grid(p, 1.0)*(1.0 - smoothstep(20.0, 90.0, dist)));
+      col = mix(col, uMajor, grid(p, 5.0));
+      col = mix(col, uFog, smoothstep(uFogNear, uFogFar, dist));
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+const groundGeo = new THREE.PlaneGeometry(1200, 1200, 1, 1); groundGeo.rotateX(-Math.PI / 2);
+const ground = new THREE.Mesh(groundGeo, waterMat);
+scene.add(ground);
+const shadowPlane = new THREE.Mesh(groundGeo, new THREE.ShadowMaterial({ opacity: 0.22 }));
+shadowPlane.position.y = 0.005; shadowPlane.receiveShadow = true;
+scene.add(shadowPlane);
+
+// anti-aliased ring drawn on the ground, constant pixel width
+const RING_FS = `
+  uniform vec2 uC; uniform float uR, uW, uDash, uOp; uniform vec3 uCol; varying vec3 vW;
+  void main(){
+    vec2 d = vec2(vW.x, -vW.z) - uC; float r = length(d); float fw = fwidth(r);
+    float a = 1.0 - smoothstep(uW*fw*0.5, uW*fw*0.5 + fw, abs(r - uR));
+    if (uDash > 0.0) { float s = fract(atan(d.y, d.x)*uR/uDash); a *= step(s, 0.55); }
+    if (a < 0.01) discard; gl_FragColor = vec4(uCol, a*uOp);
+  }`;
+const quad = new THREE.PlaneGeometry(2, 2); quad.rotateX(-Math.PI / 2);
+function makeRing(color, widthPx, dash, op, y) {
+  const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({
+    uniforms: { uC: { value: new THREE.Vector2() }, uR: { value: 1 }, uW: { value: widthPx }, uDash: { value: dash || 0 }, uOp: { value: op == null ? 1 : op }, uCol: { value: new THREE.Color(color) } },
+    vertexShader: VS_WORLD, fragmentShader: RING_FS, transparent: true, depthWrite: false, extensions: { derivatives: true },
+  }));
+  m.position.y = y || 0.03; m.renderOrder = 3; m.frustumCulled = false;
+  m.setRing = (x, yy, R) => { m.position.x = x; m.position.z = -yy; const s = R + 1.5; m.scale.set(s, 1, s); m.material.uniforms.uC.value.set(x, yy); m.material.uniforms.uR.value = R; };
+  scene.add(m);
+  return m;
+}
+// restricted region of one controller around one obstacle: fills h<0, outlines h=0
+const REGION_FS = `
+  uniform vec2 uC; uniform float uRR, uChi, uV, uType, uRmax, uK, uAlpha, uOp; uniform vec3 uCol; varying vec3 vW;
+  float smax(float a, float b, float k){ float m = max(a,b); return m + log((exp(k*(a-m)) + exp(k*(b-m)))*0.5)/k; }
+  void main(){
+    vec2 p = vec2(vW.x, -vW.z); float h;
+    if (uType < 0.5) {
+      float R = uV/uRmax; vec2 n = vec2(sin(uChi), -cos(uChi));
+      float hr = length(p + R*n - uC) - (uRR + R); float hl = length(p - R*n - uC) - (uRR + R);
+      h = smax(hr, hl, uK);
+    } else {
+      vec2 d = p - uC; float dd = max(length(d), 1e-4);
+      h = dot(d, uV*vec2(cos(uChi), sin(uChi)))/dd + uAlpha*(dd - uRR);
+    }
+    float fw = fwidth(h);
+    float edge = 1.0 - smoothstep(fw*0.75, fw*2.2, abs(h));
+    float stripe = step(0.5, fract(((uType < 0.5) ? (p.x + p.y) : (p.x - p.y))*1.4));
+    float fill = h < 0.0 ? uOp*(0.45 + 0.55*stripe) : 0.0;
+    float a = max(edge*0.95, fill);
+    if (a < 0.01) discard; gl_FragColor = vec4(uCol, a);
+  }`;
+function makeRegion(ctrl) {
+  const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({
+    uniforms: { uC: { value: new THREE.Vector2() }, uRR: { value: 1 }, uChi: { value: 0 }, uV: { value: 1 }, uType: { value: ctrl === 'TC' ? 0 : 1 }, uRmax: { value: 0.2 }, uK: { value: 1 }, uAlpha: { value: 1 }, uOp: { value: 0.22 }, uCol: { value: new THREE.Color(HEX[ctrl]) } },
+    vertexShader: VS_WORLD, fragmentShader: REGION_FS, transparent: true, depthWrite: false, extensions: { derivatives: true },
+  }));
+  m.position.y = ctrl === 'TC' ? 0.022 : 0.018; m.renderOrder = 2; m.frustumCulled = false;
+  scene.add(m);
+  return m;
+}
+
+/* ------------------------------------------------------------ meshes */
+const std = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0.05 }, o || {}));
+function heronMesh(color) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const hullM = std(color, { roughness: 0.4 }), dark = std(0x23292e), black = std(0x15181b, { roughness: 0.8 });
+  for (const z of [-0.38, 0.38]) {
+    const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 1.13, 6, 14), hullM);
+    hull.rotation.z = Math.PI / 2; hull.position.set(0, 0.05, z); hull.scale.set(1, 1, 0.85); hull.castShadow = true; body.add(hull);
+    for (const x of [-0.32, 0.32]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.05), dark); st.position.set(x, 0.15, z); body.add(st); }
+    const th = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 12), black); th.rotation.z = Math.PI / 2; th.position.set(-0.68, -0.02, z); body.add(th);
+  }
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.05, 0.9), dark); deck.position.y = 0.24; deck.castShadow = true; body.add(deck);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.17, 0.4), black); box.position.set(-0.02, 0.35, 0); box.castShadow = true; body.add(box);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.02, 0.4), hullM); lid.position.set(-0.02, 0.445, 0); body.add(lid);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 8), std(0xdddddd)); mast.position.set(-0.3, 0.6, 0.18); body.add(mast);
+  const gps = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.035, 16), std(0xf2f2f2)); gps.position.set(-0.3, 0.86, 0.18); body.add(gps);
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.38, 6), std(0x111111)); ant.position.set(-0.3, 0.55, -0.18); body.add(ant);
+  g.userData.body = body;
+  return g;
+}
+function ugvMesh(color) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const shell = std(color, { roughness: 0.45 }), dark = std(0x23282c), tyre = std(0x111315, { roughness: 0.9 });
+  const ch = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.22, 0.56), shell); ch.position.y = 0.3; ch.castShadow = true; body.add(ch);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.5), dark); top.position.y = 0.435; body.add(top);
+  const bump = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.6), dark); bump.position.set(0.52, 0.24, 0); body.add(bump);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.09, 18), std(0x222222)); lid.position.set(0.25, 0.5, 0); body.add(lid);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 18), std(0x5fa8d3, { metalness: 0.4 })); cap.position.set(0.25, 0.555, 0); body.add(cap);
+  for (const x of [-0.3, 0.3]) for (const z of [-0.36, 0.36]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 20), tyre); w.rotation.x = Math.PI / 2; w.position.set(x, 0.17, z); w.castShadow = true; body.add(w);
+  }
+  g.userData.body = body;
+  return g;
+}
+function buoyMesh() {
+  const g = new THREE.Group();
+  const red = std(0xd8322a), white = std(0xf4f4f4);
+  for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.28, 20), i % 2 ? white : red); c.position.y = 0.14 + i * 0.28; c.castShadow = true; g.add(c); }
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.5, 20), red); cone.position.y = 1.08; cone.castShadow = true; g.add(cone);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe08a })); lamp.position.y = 1.4; g.add(lamp);
+  return g;
+}
+function boatMesh(len) {
+  const g = new THREE.Group(), w = len * 0.36;
+  const hullM = std(0xe8ebee), deckM = std(0x3a4249), band = std(0xc6372d);
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(len * 0.75, 0.42, w), hullM); hull.position.set(-len * 0.12, 0.21, 0); hull.castShadow = true; g.add(hull);
+  const bow = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, 0.42, 3, 1), hullM); bow.rotation.y = Math.PI / 2; bow.scale.set(1, 1, 1.6); bow.position.set(len * 0.25, 0.21, 0); bow.castShadow = true; g.add(bow);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(len * 0.76, 0.06, w + 0.02), band); stripe.position.set(-len * 0.12, 0.33, 0); g.add(stripe);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(len * 0.28, 0.42, w * 0.7), deckM); cab.position.set(-len * 0.18, 0.62, 0); cab.castShadow = true; g.add(cab);
+  return g;
+}
+function coneMesh() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.5), std(0x222222)); base.position.y = 0.025; g.add(base);
+  const c = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.75, 20), std(0xff6a1a)); c.position.y = 0.42; c.castShadow = true; g.add(c);
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.145, 0.12, 20), std(0xf5f5f5)); b.position.y = 0.45; g.add(b);
+  return g;
+}
+function botMesh() {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.4, 24), std(0x9aa4ab)); b.position.y = 0.3; b.castShadow = true; g.add(b);
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 20), std(0x59636a)); t.position.y = 0.75; t.castShadow = true; g.add(t);
+  const eye = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.24), new THREE.MeshBasicMaterial({ color: 0x9de0ff })); eye.position.set(0.19, 0.85, 0); g.add(eye);
+  return g;
+}
+
+/* ------------------------------------------------------------ world + visuals */
+let world = null, goal = { x: 0, y: 0 }, startPt = { x: 0, y: 0 };
+const AG = new Map();   // agent -> visuals
+const OB = new Map();   // obstacle id -> visuals
+const goalGroup = new THREE.Group(); scene.add(goalGroup);
+const goalPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 10), std(0xffffff)); goalPole.position.y = 1.5; goalGroup.add(goalPole);
+const goalFlag = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.7 })); goalFlag.position.set(0.58, 2.6, 0); goalGroup.add(goalFlag);
+const goalRing = makeRing(0xffffff, 2.5, 0, 0.95, 0.04);
+const goalRing2 = makeRing(0xffffff, 1.5, 0.6, 0.6, 0.04);
+const pathMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 1, gapSize: 0.7, transparent: true, opacity: 0.55 });
+const pathLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)]), pathMat);
+scene.add(pathLine);
+const goalRadius = () => (S.vehicle === 'heron' ? 1.5 : 1.0);
+
+function scenarioDef() {
+  if (S.scen === 'random') return T.randomScenario(S.vehicle, S.rnd.count[S.vehicle], S.rnd.seed, S.rnd.cap[S.vehicle]);
+  return T.SCENARIOS[S.vehicle][S.scen];
+}
+function agentParams(c) {
+  const P = T.cloneP(S.P[S.vehicle]);
+  if (c === 'DC') P.N = P.dcN;
+  return P;
+}
+function build(doFrame = true) {
+  clearVisuals();
+  world = new T.World();
+  const sc = scenarioDef();
+  for (const o of sc.obs) { const ob = world.addObstacle({ x: o[0], y: o[1], r: o[2], vx: o[3], vy: o[4] }); ob.px = ob.x; ob.py = ob.y; }
+  goal = { x: sc.goal[0], y: sc.goal[1] }; startPt = { x: 0, y: 0 };
+  for (const c of ORDER) {
+    if (!S.ctrls[c]) continue;
+    const P = agentParams(c);
+    const ag = new T.Agent({ id: c, ctrl: c, model: S.vehicle, P, x0: T.MODELS[S.vehicle].x0(0, 0, 0, P), path: { ax: 0, ay: 0, bx: goal.x, by: goal.y } });
+    ag.prevX = Float64Array.from(ag.x);
+    ag.trail = [[0, 0]];
+    world.agents.push(ag);
+  }
+  acc = 0; allDoneShown = false; pendingTitles = true;
+  ground.material = S.vehicle === 'heron' ? waterMat : floorMat;
+  if (doFrame || S.cam === 'follow') reframe();
+  updatePathLine();
+  drawCharts(); renderMetrics();
+}
+function setGoal(x, y) {
+  goal = { x, y };
+  for (const ag of world.agents) {
+    ag.setPath({ ax: ag.x[0], ay: ag.x[1], bx: x, by: y });
+    ag.status = 'run';
+  }
+  startPt = null;
+  allDoneShown = false;
+  updatePathLine();
+  toast('New goal set');
+}
+function updatePathLine() {
+  const pts = [];
+  if (startPt) pts.push(new THREE.Vector3(startPt.x, 0.06, -startPt.y));
+  else { const a = world.agents[0]; pts.push(new THREE.Vector3(a ? a.path.ax : 0, 0.06, a ? -a.path.ay : 0)); }
+  pts.push(new THREE.Vector3(goal.x, 0.06, -goal.y));
+  pathLine.geometry.setFromPoints(pts); pathLine.computeLineDistances();
+}
+function nearestObstacle(p, pad) {
+  let best = null, bd = Infinity;
+  for (const o of world.obs) { const d = Math.hypot(o.x - p.x, o.y - p.y) - o.r; if (d < pad && d < bd) { bd = d; best = o; } }
+  return best;
+}
+function disposeObj(o) {
+  o.traverse(c => { if (c.geometry && c.geometry !== quad && c.geometry !== groundGeo) c.geometry.dispose(); if (c.material && c.material.dispose && c.material !== pathMat) c.material.dispose(); });
+  scene.remove(o);
+}
+function clearVisuals() {
+  for (const v of AG.values()) { [v.mesh, v.rs, v.cl, v.cr, v.pred, v.predPts, v.trail].forEach(disposeObj); v.tag.remove(); }
+  AG.clear();
+  for (const v of OB.values()) { disposeObVis(v); disposeObj(v.prop); }
+  OB.clear();
+}
+function disposeObVis(v) {
+  [v.group, v.ring, v.safe, v.arrow].forEach(o => o && disposeObj(o));
+  for (const r of Object.values(v.regions)) disposeObj(r);
+}
+const tagBox = $('#labels');
+function agentVis(ag) {
+  let v = AG.get(ag); if (v) return v;
+  const c = ag.ctrl, col = HEX[c];
+  const mesh = S.vehicle === 'heron' ? heronMesh(col) : ugvMesh(col);
+  scene.add(mesh);
+  const rs = makeRing(col, 2, 0, 0.9, 0.035);
+  const cl = makeRing(col, 2, 0.45, 0.95, 0.04), cr = makeRing(col, 2, 0.45, 0.95, 0.04);
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 64), 3));
+  const pred = new THREE.Line(pg, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.95 }));
+  const predPts = new THREE.Points(pg, new THREE.PointsMaterial({ color: col, size: 5, sizeAttenuation: false }));
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 6000), 3));
+  const trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.75 }));
+  pred.frustumCulled = predPts.frustumCulled = trail.frustumCulled = false;
+  scene.add(pred, predPts, trail);
+  const tag = document.createElement('div'); tag.className = 'tag'; tag.style.background = CSSHEX[c]; tagBox.appendChild(tag);
+  v = { mesh, rs, cl, cr, pred, predPts, trail, tag };
+  AG.set(ag, v);
+  return v;
+}
+function obVis(o) {
+  let v = OB.get(o.id); if (v) return v;
+  const group = new THREE.Group();
+  const H = S.vehicle === 'heron' ? 1.1 : 1.3;
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, H, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }));
+  cyl.position.y = H / 2; cyl.renderOrder = 4; group.add(cyl);
+  const cap = new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 64), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+  cap.rotation.x = -Math.PI / 2; cap.position.y = H; group.add(cap);
+  const disk = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.16, depthWrite: false }));
+  disk.rotation.x = -Math.PI / 2; disk.position.y = 0.012; group.add(disk);
+  const moving = Math.hypot(o.vx, o.vy) > 1e-3;
+  const prop = S.vehicle === 'heron' ? (moving ? boatMesh(Math.min(4.5, Math.max(1.8, o.r * 1.15))) : buoyMesh()) : (moving ? botMesh() : coneMesh());
+  scene.add(group); scene.add(prop);
+  const ring = makeRing(0xff3b30, 2.5, 0, 1, 0.03);
+  const safe = makeRing(0xff3b30, 1.5, 0.5, 0.8, 0.03);
+  const arrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0xffffff, 0.6, 0.4);
+  scene.add(arrow);
+  v = { group, cyl, prop, ring, safe, arrow, regions: {}, H, moving };
+  OB.set(o.id, v);
+  return v;
+}
+function syncObstacles() {
+  const ids = new Set(world.obs.map(o => o.id));
+  for (const [id, v] of OB) if (!ids.has(id)) { disposeObVis(v); disposeObj(v.prop); OB.delete(id); }
+  for (const o of world.obs) {
+    const v = obVis(o);
+    const moving = Math.hypot(o.vx, o.vy) > 1e-3;
+    if (moving !== v.moving) { disposeObVis(v); disposeObj(v.prop); OB.delete(o.id); obVis(o); }
+  }
+}
+
+/* ------------------------------------------------------------ theme */
+const swatch = {};
+function readSwatches() { for (const i of $$('#sw i')) swatch[i.dataset.k] = getComputedStyle(i).color; }
+function isDark() { const t = document.documentElement.getAttribute('data-theme'); if (t) return t === 'dark'; return matchMedia('(prefers-color-scheme: dark)').matches; }
+function applyTheme() {
+  const d = isDark();
+  const sky = new THREE.Color(d ? 0x081117 : 0xdbe9ef);
+  scene.background = sky;
+  waterMat.uniforms.uDeep.value.set(d ? 0x05283a : 0x135f80);
+  waterMat.uniforms.uShallow.value.set(d ? 0x0d4a63 : 0x2f8fb3);
+  waterMat.uniforms.uSky.value.set(d ? 0x1d3a4a : 0xcfe6f0);
+  waterMat.uniforms.uGrid.value.set(d ? 0x7fb6cc : 0xffffff);
+  waterMat.uniforms.uSpec.value = d ? 0.25 : 0.65;
+  waterMat.uniforms.uFog.value.copy(sky);
+  floorMat.uniforms.uBase.value.set(d ? 0x14191c : 0xe4e6e1);
+  floorMat.uniforms.uMinor.value.set(d ? 0x1f262a : 0xd2d5cf);
+  floorMat.uniforms.uMajor.value.set(d ? 0x2d373d : 0xb7bbb4);
+  floorMat.uniforms.uFog.value.copy(sky);
+  hemi.color.set(d ? 0x9fb7c6 : 0xffffff); hemi.groundColor.set(d ? 0x10202a : 0x4a6070); hemi.intensity = d ? 0.65 : 0.85;
+  sun.intensity = d ? 0.75 : 1.05;
+  shadowPlane.material.opacity = d ? 0.35 : 0.2;
+  readSwatches();
+  drawCharts();
+}
+new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+/* ------------------------------------------------------------ camera */
+function clearRect() {
+  const W = stage.clientWidth, H = Math.max(stage.clientHeight, 1);
+  if (getComputedStyle($('#left')).position === 'absolute') {
+    const st = stage.getBoundingClientRect(), l = $('#left').getBoundingClientRect(), r = $('#right').getBoundingClientRect(), p = $('#plots').getBoundingClientRect();
+    const x0 = l.right - st.left + 8, x1 = r.left - st.left - 8, y0 = 64, y1 = p.top - st.top - 60;
+    if (x1 - x0 > 220 && y1 - y0 > 160) return { x0, x1, y0, y1, W, H };
+  }
+  return { x0: 0, x1: W, y0: 48, y1: H - 56, W, H };
+}
+function applyViewOffset() {
+  const c = clearRect();
+  camera.aspect = c.W / c.H;
+  camera.setViewOffset(c.W, c.H, c.W / 2 - (c.x0 + c.x1) / 2, c.H / 2 - (c.y0 + c.y1) / 2, c.W, c.H);
+  camera.updateProjectionMatrix();
+  return c;
+}
+function frameCamera() {
+  const c = applyViewOffset();
+  const xs = [0, goal.x], ys = [0, goal.y];
+  for (const o of world.obs) { xs.push(o.x - o.r, o.x + o.r); ys.push(o.y - o.r, o.y + o.r); }
+  for (const a of world.agents) { xs.push(a.x[0]); ys.push(a.x[1]); }
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, m = S.vehicle === 'heron' ? 8 : 6;
+  const sx = x1 - x0 + m, sy = y1 - y0 + m;
+  const tanV = Math.tan(camera.fov * Math.PI / 360);
+  const kw = 2 * tanV * (c.x1 - c.x0) / c.H, kh = 2 * tanV * (c.y1 - c.y0) / c.H;
+  const top = S.cam === 'top';
+  const dir = top ? new THREE.Vector3(0, 1, 0.0001) : new THREE.Vector3(-0.1, 0.6, 0.79).normalize();
+  const D = Math.max(sx / kw, (top ? sy : sy * dir.y + 4) / kh, 14);
+  controls.target.set(cx, 0, -cy);
+  camera.position.set(cx + dir.x * D, dir.y * D, -cy + dir.z * D);
+  controls.update();
+}
+function centroid() {
+  let x = 0, y = 0, n = 0;
+  for (const ag of world.agents) { const v = AG.get(ag); if (v) { x += v.mesh.position.x; y += -v.mesh.position.z; } else { x += ag.x[0]; y += ag.x[1]; } n++; }
+  return n ? { x: x / n, y: y / n } : { x: 0, y: 0 };
+}
+let followC = null;
+function followFrame() {
+  const c = applyViewOffset(), cen = centroid();
+  const a = world.agents[0], th = a ? a.path.th : 0;
+  const ahead = S.vehicle === 'heron' ? 7 : 9, span = S.vehicle === 'heron' ? 30 : 38;
+  const tx = cen.x + Math.cos(th) * ahead, ty = cen.y + Math.sin(th) * ahead;
+  const tanV = Math.tan(camera.fov * Math.PI / 360);
+  const kw = 2 * tanV * (c.x1 - c.x0) / c.H, kh = 2 * tanV * (c.y1 - c.y0) / c.H;
+  const dir = new THREE.Vector3(-0.1, 0.52, 0.85).normalize();
+  const D = Math.max(span / kw, (span * 0.55 * dir.y + 3) / kh, 10);
+  controls.target.set(tx, 0, -ty);
+  camera.position.set(tx + dir.x * D, dir.y * D, -ty + dir.z * D);
+  controls.update();
+  followC = cen;
+}
+function follow() {
+  const cen = centroid();
+  if (!followC) { followC = cen; return; }
+  const dx = cen.x - followC.x, dy = cen.y - followC.y;
+  camera.position.x += dx; camera.position.z -= dy; controls.target.x += dx; controls.target.z -= dy;
+  followC = cen;
+}
+function setCam(c) {
+  S.cam = c;
+  $$('#camseg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cam === c)));
+  reframe();
+}
+function reframe() { if (S.cam === 'follow') followFrame(); else if (S.cam !== 'chase') frameCamera(); }
+$$('#camseg button').forEach(b => b.addEventListener('click', () => setCam(b.dataset.cam)));
+const chaseTmp = new THREE.Vector3();
+function chase(dt) {
+  const ag = world.agents.find(a => a.ctrl === 'TC') || world.agents[0];
+  if (!ag) return;
+  const v = AG.get(ag); if (!v) return;
+  const p = v.mesh.position, yaw = v.mesh.rotation.y;
+  const back = S.vehicle === 'heron' ? 9 : 11, up = S.vehicle === 'heron' ? 5 : 6;
+  chaseTmp.set(p.x - Math.cos(yaw) * back + Math.sin(yaw) * 2, up, p.z + Math.sin(yaw) * back + Math.cos(yaw) * 2);
+  const k = 1 - Math.exp(-dt * 2.5);
+  camera.position.lerp(chaseTmp, k);
+  chaseTmp.set(p.x + Math.cos(yaw) * 6, 0, p.z - Math.sin(yaw) * 6);
+  controls.target.lerp(chaseTmp, k);
+}
+
+/* ------------------------------------------------------------ per-frame visuals */
+const lerpA = (a, b, t) => a + T.wrap(b - a) * t;
+const kinTmp = {};
+function updateVisuals(alpha, time) {
+  syncObstacles();
+  const heron = S.vehicle === 'heron';
+  // obstacles
+  for (const o of world.obs) {
+    const v = OB.get(o.id);
+    const x = o.px + (o.x - o.px) * alpha, y = o.py + (o.y - o.py) * alpha;
+    o.ix = x; o.iy = y;
+    v.group.position.set(x, 0, -y); v.group.scale.set(o.r, 1, o.r);
+    v.prop.position.set(x, heron ? Math.sin(time * 1.6 + o.id) * 0.04 : 0, -y);
+    if (v.moving) v.prop.rotation.y = Math.atan2(o.vy, o.vx);
+    v.ring.setRing(x, y, o.r);
+    v.safe.setRing(x, y, o.r + (S.P[S.vehicle].Rs));
+    const sp = Math.hypot(o.vx, o.vy);
+    v.arrow.visible = sp > 1e-3;
+    if (v.arrow.visible) {
+      const len = sp * 6;
+      v.arrow.position.set(x, 0.08, -y);
+      v.arrow.setDirection(new THREE.Vector3(o.vx / sp, 0, -o.vy / sp));
+      v.arrow.setLength(Math.max(len, 0.8), Math.min(0.9, len * 0.35 + 0.3), 0.45);
+    }
+  }
+  // agents
+  for (const ag of world.agents) {
+    const v = agentVis(ag), c = ag.ctrl, P = ag.P;
+    const px = ag.prevX[0] + (ag.x[0] - ag.prevX[0]) * alpha, py = ag.prevX[1] + (ag.x[1] - ag.prevX[1]) * alpha;
+    const psi = lerpA(ag.prevX[2], ag.x[2], alpha);
+    v.mesh.position.set(px, 0, -py);
+    v.mesh.rotation.y = psi;
+    const body = v.mesh.userData.body;
+    if (heron) { body.position.y = Math.sin(time * 2.1 + ORDER.indexOf(c)) * 0.025; body.rotation.x = -ag.x[5] * 0.6; body.rotation.z = Math.sin(time * 1.3 + 1) * 0.015; }
+    v.rs.setRing(px, py, P.Rs);
+    // kinematics at the interpolated pose for overlays
+    ag.model.kin(ag.x, kinTmp);
+    const chi = psi + (kinTmp.chi - ag.x[2]);
+    const V = kinTmp.V;
+    const kk = { px, py, chi, V };
+    // turning circles (TC only)
+    const showC = S.ov.circles && c === 'TC';
+    v.cl.visible = v.cr.visible = showC;
+    if (showC) {
+      const g = T.tcGeom(kk, P.tc.rmax);
+      let hr = Infinity, hl = Infinity;
+      for (const o of world.obs) {
+        const rr = o.r + P.Rs;
+        hr = Math.min(hr, Math.hypot(g.xr - o.ix, g.yr - o.iy) - (rr + g.R));
+        hl = Math.min(hl, Math.hypot(g.xl - o.ix, g.yl - o.iy) - (rr + g.R));
+      }
+      v.cr.setRing(g.xr, g.yr, g.R); v.cl.setRing(g.xl, g.yl, g.R);
+      v.cr.material.uniforms.uCol.value.set(hr < 0 ? 0xff3b30 : HEX.TC);
+      v.cr.material.uniforms.uOp.value = hr < 0 ? 0.7 : 0.95; v.cl.material.uniforms.uOp.value = hl < 0 ? 0.7 : 0.95;
+      v.cl.material.uniforms.uCol.value.set(hl < 0 ? 0xff3b30 : HEX.TC);
+      v.cr.material.uniforms.uDash.value = hr < 0 ? 0 : 0.45;
+      v.cl.material.uniforms.uDash.value = hl < 0 ? 0 : 0.45;
+    }
+    // predicted trajectory
+    v.pred.visible = v.predPts.visible = S.ov.pred && ag.pred.length > 1 && ag.status !== 'arrived';
+    if (v.pred.visible) {
+      const arr = v.pred.geometry.attributes.position.array, n = Math.min(ag.pred.length, 64);
+      for (let i = 0; i < n; i++) { arr[3 * i] = ag.pred[i][0]; arr[3 * i + 1] = 0.12; arr[3 * i + 2] = -ag.pred[i][1]; }
+      v.pred.geometry.setDrawRange(0, n); v.pred.geometry.attributes.position.needsUpdate = true;
+    }
+    // trail
+    v.trail.visible = S.ov.trails;
+    if (v.trail.visible) {
+      const arr = v.trail.geometry.attributes.position.array, n = Math.min(ag.trail.length, 5999);
+      const off = ag.trail.length - n;
+      for (let i = 0; i < n; i++) { const q = ag.trail[off + i]; arr[3 * i] = q[0]; arr[3 * i + 1] = 0.07; arr[3 * i + 2] = -q[1]; }
+      arr[3 * n] = px; arr[3 * n + 1] = 0.07; arr[3 * n + 2] = -py;
+      v.trail.geometry.setDrawRange(0, n + 1); v.trail.geometry.attributes.position.needsUpdate = true;
+    }
+    // restricted regions
+    for (const o of world.obs) {
+      const ov = OB.get(o.id);
+      let r = ov.regions[c];
+      const want = S.ov.regions && c !== 'DC';
+      if (!want) { if (r) r.visible = false; continue; }
+      if (!r) r = ov.regions[c] = makeRegion(c);
+      r.visible = true;
+      const rr = o.r + P.Rs, u = r.material.uniforms;
+      u.uC.value.set(o.ix, o.iy); u.uRR.value = rr; u.uChi.value = chi; u.uV.value = V;
+      u.uRmax.value = P.tc.rmax; u.uK.value = P.tc.k; u.uAlpha.value = P.ed.alpha;
+      const ext = rr + (c === 'TC' ? 2 * V / P.tc.rmax : V / Math.max(P.ed.alpha, 0.05)) + 1.5;
+      r.position.x = o.ix; r.position.z = -o.iy; r.scale.set(ext, 1, ext);
+    }
+    v.tag.hidden = !S.ov.trails;
+  }
+  // regions of removed agents
+  for (const ov of OB.values()) for (const k of Object.keys(ov.regions)) if (!world.agents.some(a => a.ctrl === k)) ov.regions[k].visible = false;
+  // goal
+  goalGroup.position.set(goal.x, 0, -goal.y);
+  goalFlag.rotation.y = Math.sin(time * 1.4) * 0.25;
+  goalRing.setRing(goal.x, goal.y, goalRadius());
+  goalRing2.setRing(goal.x, goal.y, goalRadius() + 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(time * 2.4)));
+  pathLine.visible = S.ov.trails;
+}
+const projTmp = new THREE.Vector3();
+function placeTags() {
+  const w = stage.clientWidth, h = stage.clientHeight, placed = [];
+  for (const ag of world.agents) {
+    const v = AG.get(ag); if (!v || v.tag.hidden) continue;
+    projTmp.set(v.mesh.position.x, S.vehicle === 'heron' ? 1.6 : 1.4, v.mesh.position.z).project(camera);
+    const vis = projTmp.z < 1 && Math.abs(projTmp.x) < 1.1 && Math.abs(projTmp.y) < 1.1;
+    v.tag.style.display = vis ? '' : 'none';
+    if (!vis) continue;
+    const su = ag.model.surge(ag.x);
+    v.tag.textContent = `${ag.ctrl} · ${su.toFixed(2)} m/s${ag.collided ? ' · hit' : ''}${ag.status === 'arrived' ? ' · done' : ''}`;
+    const sx = (projTmp.x + 1) / 2 * w, tw = v.tag.offsetWidth || 90;
+    let sy = (1 - projTmp.y) / 2 * h;
+    // push tags of nearby vehicles apart so all names stay readable
+    for (let k = 0; k < 4; k++) {
+      const hit = placed.find(q => Math.abs(q.x - sx) < (q.w + tw) / 2 + 4 && Math.abs(q.y - sy) < 21);
+      if (!hit) break;
+      sy = hit.y - 23;
+    }
+    placed.push({ x: sx, y: sy, w: tw });
+    v.tag.style.left = sx + 'px';
+    v.tag.style.top = sy + 'px';
+  }
+}
+
+/* ------------------------------------------------------------ simulation loop */
+let acc = 0, last = performance.now(), allDoneShown = false, pendingTitles = true, uiTick = 0, chartTick = 0;
+function simStep() {
+  for (const ag of world.agents) ag.prevX = Float64Array.from(ag.x);
+  for (const o of world.obs) { o.px = o.x; o.py = o.y; }
+  const wasHit = world.agents.map(a => !!a.collided);
+  world.step();
+  world.agents.forEach((a, i) => {
+    if (a.status !== 'arrived' || a.trail.length === 0 || a.trail[a.trail.length - 1][0] !== a.x[0]) a.trail.push([a.x[0], a.x[1]]);
+    if (a.collided && !wasHit[i]) toast(`${NAMES[a.ctrl]} entered an obstacle at t = ${world.t.toFixed(1)} s`);
+  });
+}
+function frame(now) {
+  const dtReal = Math.min(0.1, (now - last) / 1000); last = now;
+  const running = world.agents.some(a => a.status !== 'arrived');
+  if (S.playing && running) {
+    acc += dtReal * S.speed;
+    let n = 0;
+    while (acc >= world.dt && n < 12) { simStep(); acc -= world.dt; n++; }
+    if (n === 12) acc = 0;
+  } else if (!running) acc = world.dt;
+  if (!running && world.agents.length && !allDoneShown) { allDoneShown = true; toast('All vehicles reached the goal · press Replay'); }
+  const alpha = Math.min(1, acc / world.dt);
+  waterMat.uniforms.uTime.value = now / 1000;
+  updateVisuals(alpha, now / 1000);
+  if (S.cam === 'chase') chase(dtReal);
+  else if (S.cam === 'follow') follow();
+  sun.position.set(controls.target.x - 30, 60, controls.target.z + 40); sun.target.position.copy(controls.target);
+  controls.update();
+  renderer.render(scene, camera);
+  placeTags();
+  if (++uiTick % 6 === 0) updateLive();
+  if (++chartTick % 10 === 0) drawCharts();
+  if (chartTick % 30 === 0) renderMetrics();
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------ HUD + panels */
+function fmt(v, d) { return v == null || !isFinite(v) ? '—' : v.toFixed(d); }
+function updateLive() {
+  const hb = [];
+  hb.push(`<span><b>t = ${world.t.toFixed(1)} s</b></span>`);
+  for (const ag of world.agents) {
+    const m = world.metrics(ag);
+    const st = ag.collided ? '<span class="bad">hit</span>' : ag.status === 'arrived' ? `arrived ${fmt(m.ta, 1)} s` : `${ag.model.surge(ag.x).toFixed(2)} m/s`;
+    hb.push(`<span class="statechip"><i style="background:${CSSHEX[ag.ctrl]}"></i>${NAMES[ag.ctrl]} ${st}</span>`);
+  }
+  if (!S.playing) hb.push('<span class="bad">paused</span>');
+  $('#hudbox').innerHTML = hb.join('');
+  for (const c of ORDER) {
+    const el = $('#live' + c), ag = world.agents.find(a => a.ctrl === c);
+    if (!ag) { el.textContent = ''; continue; }
+    const L = ag.log, n = L.t.length - 1;
+    const h = n >= 0 ? L.h[n] : NaN, d = n >= 0 ? L.d[n] : NaN;
+    el.textContent = `u ${ag.model.surge(ag.x).toFixed(2)} m/s · h ${fmt(h, 2)} · clr ${fmt(d, 2)} m · ${ag.stats.M || 0} obs · ${ag.stats.it} it · ${ag.stats.ms.toFixed(1)} ms`;
+  }
+}
+function renderMetrics() {
+  if (!world) return;
+  const rows = world.agents.map(a => ({ c: a.ctrl, m: world.metrics(a), done: a.status === 'arrived' }));
+  const best = (key, lowBetter) => { const vals = rows.filter(r => r.done).map(r => r.m[key]); if (vals.length < 2) return null; return lowBetter ? Math.min(...vals) : Math.max(...vals); };
+  const bTa = best('ta', true), bE = best('eV', true), bC = best('cte', true), bD = best('dmin', false);
+  const cell = (v, b, d) => (b != null && v === b ? `<b>${fmt(v, d)}</b>` : fmt(v, d));
+  $('#metrics tbody').innerHTML = rows.map(r => `<tr><td><span class="dot" style="background:${CSSHEX[r.c]}"></span>${NAMES[r.c].replace('MPC-', '')}${r.m.collided ? ' <span class="bad">hit</span>' : ''}</td>
+    <td>${r.done ? cell(r.m.ta, bTa, 1) : '…'}</td><td>${cell(r.m.eV, r.done ? bE : null, 3)}</td><td>${cell(r.m.cte, r.done ? bC : null, 2)}</td><td>${cell(r.m.dmin, r.done ? bD : null, 2)}</td></tr>`).join('');
+}
+
+/* ------------------------------------------------------------ charts */
+const charts = [
+  { id: 'cV', get: a => a.log.V, ref: () => S.P[S.vehicle].ur, lo: 0 },
+  { id: 'cH', get: a => a.log.h, zero: true },
+  { id: 'cD', get: a => a.log.d, zero: true },
+  { id: 'cR', get: a => a.log.r, zero: true, sym: true },
+];
+function niceStep(span, n) { const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+function drawCharts() {
+  if (!world) return;
+  const tMax = Math.max(10, world.t);
+  for (const ch of charts) {
+    const cv = document.getElementById(ch.id), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (W < 10 || H < 10) continue;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const x = cv.getContext('2d');
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    // range
+    let lo = Infinity, hi = -Infinity;
+    for (const a of world.agents) for (const v of ch.get(a)) if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (ch.ref) { lo = Math.min(lo, ch.ref()); hi = Math.max(hi, ch.ref() * 1.15); }
+    if (ch.lo != null) lo = Math.min(ch.lo, lo);
+    if (ch.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    if (ch.id === 'cH' || ch.id === 'cD') hi = Math.min(hi, Math.max(lo + 1, ch.id === 'cH' ? 8 : 10));
+    if (!isFinite(lo) || !isFinite(hi)) { lo = 0; hi = 1; }
+    if (ch.sym) { const m = Math.max(Math.abs(lo), Math.abs(hi), 0.05); lo = -m; hi = m; }
+    if (hi - lo < 1e-6) { hi += 0.5; lo -= 0.5; }
+    const pad = (hi - lo) * 0.08; lo -= ch.lo === 0 && lo >= 0 ? 0 : pad; hi += pad;
+    const L = 30, R = 6, Tp = 6, B = 16, pw = W - L - R, ph = H - Tp - B;
+    const X = t => L + t / tMax * pw, Y = v => Tp + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * ph;
+    x.font = '11px "IBM Plex Sans", system-ui, sans-serif'; x.fillStyle = swatch.muted; x.strokeStyle = swatch.line; x.lineWidth = 1;
+    const ys = niceStep(hi - lo, 3);
+    x.textAlign = 'right'; x.textBaseline = 'middle';
+    for (let v = Math.ceil(lo / ys) * ys; v <= hi + 1e-9; v += ys) {
+      const yy = Math.round(Y(v)) + 0.5; x.beginPath(); x.moveTo(L, yy); x.lineTo(W - R, yy); x.stroke();
+      x.fillText(Math.abs(v) < 1e-9 ? '0' : +v.toFixed(3) + '', L - 4, yy);
+    }
+    const xs = niceStep(tMax, W < 260 ? 3 : 5);
+    x.textAlign = 'center'; x.textBaseline = 'top';
+    for (let t = 0; t <= tMax + 1e-9; t += xs) x.fillText(t + (t + xs > tMax ? ' s' : ''), X(t), H - B + 3);
+    if (ch.zero && lo < 0) { x.strokeStyle = swatch.obs; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(L, Y(0)); x.lineTo(W - R, Y(0)); x.stroke(); x.setLineDash([]); }
+    if (ch.ref) { x.strokeStyle = swatch.ink; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(L, Y(ch.ref())); x.lineTo(W - R, Y(ch.ref())); x.stroke(); x.setLineDash([]); }
+    for (const a of world.agents.slice().reverse()) {
+      const t = a.log.t, v = ch.get(a); if (!t.length) continue;
+      x.strokeStyle = swatch[a.ctrl]; x.lineWidth = a.ctrl === 'TC' ? 2 : 1.6; x.beginPath();
+      let pen = false;
+      for (let i = 0; i < t.length; i++) { if (!isFinite(v[i])) { pen = false; continue; } const px = X(t[i]), py = Y(v[i]); if (pen) x.lineTo(px, py); else { x.moveTo(px, py); pen = true; } }
+      x.stroke();
+    }
+  }
+}
+
+/* ------------------------------------------------------------ parameter UI */
+const RANGES = {
+  heron: { N: [5, 40, 1], ur: [0.3, 1.5, 0.05], Rs: [0, 3, 0.1], 'tc.rmax': [0.05, 0.6, 0.01], 'tc.gamma': [0.005, 0.2, 0.005], 'tc.k': [0.5, 10, 0.5], 'ed.alpha': [0.1, 3, 0.05], 'ed.gamma': [0.005, 0.2, 0.005], dcN: [5, 60, 1] },
+  unicycle: { N: [5, 40, 1], ur: [0.5, 3.5, 0.1], Rs: [0, 2, 0.1], 'tc.rmax': [0.1, 1.0, 0.01], 'tc.gamma': [0.005, 0.3, 0.005], 'tc.k': [0.5, 10, 0.5], 'ed.alpha': [0.1, 3, 0.05], 'ed.gamma': [0.005, 0.3, 0.005], dcN: [5, 60, 1] },
+};
+const TABS = {
+  mpc: [
+    { k: 'N', l: 'Prediction horizon N', u: 'steps', d: 0, ex: 'TC and ED controllers; dt = 0.1 s' },
+    { k: 'ur', l: 'Target speed u<sub>r</sub>', u: 'm/s', d: 2 },
+    { k: 'Rs', l: 'Vehicle safety radius R<sub>s</sub>', u: 'm', d: 1 },
+    { k: 'ignoreAstern', l: 'Ignore obstacles astern once the range opens', chk: true },
+  ],
+  tc: [
+    { k: 'tc.rmax', l: 'Design turn rate r<sub>max</sub>', u: 'rad/s', d: 2, ex: 'Sets the circle radius R = V / r<sub>max</sub>' },
+    { k: 'tc.gamma', l: 'Decay rate α<sub>t</sub>', u: '', d: 3, ex: 'h<sub>t</sub>(x<sub>i+1</sub>) ≥ (1 − α<sub>t</sub>) h<sub>t</sub>(x<sub>i</sub>)' },
+    { k: 'tc.k', l: 'Smooth-max sharpness k', u: '', d: 1 },
+  ],
+  ed: [
+    { k: 'ed.alpha', l: 'Class-K gain α', u: '', d: 2, ex: 'h<sub>e</sub> = ḣ + α h' },
+    { k: 'ed.gamma', l: 'Decay rate α<sub>e</sub>', u: '', d: 3, ex: 'h<sub>e</sub>(x<sub>i+1</sub>) ≥ (1 − α<sub>e</sub>) h<sub>e</sub>(x<sub>i</sub>)' },
+  ],
+  dc: [
+    { k: 'dcN', l: 'DC prediction horizon', u: 'steps', d: 0, ex: 'The paper ran MPC-DC with N = 50. Try N = 10 to see why it needs a long horizon.' },
+  ],
+};
+const getK = (P, k) => k.split('.').reduce((o, s) => o[s], P);
+const setK = (P, k, v) => { const p = k.split('.'); const last = p.pop(); p.reduce((o, s) => o[s], P)[last] = v; };
+function renderParams() {
+  const P = S.P[S.vehicle], R = RANGES[S.vehicle];
+  $('#prmBox').innerHTML = TABS[S.tab].map(p => {
+    if (p.chk) return `<label class="chk prm"><input type="checkbox" data-k="${p.k}" ${getK(P, p.k) ? 'checked' : ''}><span>${p.l}<small>Matches the paper's overtaking code</small></span></label>`;
+    const [mn, mx, st] = R[p.k], v = getK(P, p.k), id = 'p_' + p.k.replace('.', '_');
+    return `<div class="prm"><label for="${id}"><span>${p.l}</span><output id="${id}_o">${(+v).toFixed(p.d)} ${p.u}</output></label><input type="range" id="${id}" data-k="${p.k}" data-d="${p.d}" data-u="${p.u}" min="${mn}" max="${mx}" step="${st}" value="${v}">${p.ex ? `<div class="ex">${p.ex}</div>` : ''}</div>`;
+  }).join('');
+  $$('#prmBox input[type=range]').forEach(inp => inp.addEventListener('input', () => {
+    const v = +inp.value; setK(S.P[S.vehicle], inp.dataset.k, v);
+    $('#' + inp.id + '_o').textContent = v.toFixed(+inp.dataset.d) + ' ' + inp.dataset.u;
+    applyParams();
+  }));
+  $$('#prmBox input[type=checkbox]').forEach(inp => inp.addEventListener('change', () => { setK(S.P[S.vehicle], inp.dataset.k, inp.checked); applyParams(); }));
+}
+function applyParams() {
+  for (const ag of world.agents) {
+    const P = agentParams(ag.ctrl);
+    for (const k of Object.keys(P)) ag.P[k] = P[k];
+    ag.ueq = ag.model.ueq(ag.P);
+    ag.reconfig();
+  }
+}
+$$('.tabs button').forEach(b => b.addEventListener('click', () => {
+  S.tab = b.dataset.tab;
+  $$('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  renderParams();
+}));
+$('#paperDefaults').addEventListener('click', () => { S.P[S.vehicle] = T.cloneP(T.DEFAULTS[S.vehicle]); renderParams(); build(); toast('Paper settings restored'); });
+
+/* ------------------------------------------------------------ left panel wiring */
+function pressed(sel, attr, val) { $$(sel + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === String(val)))); }
+function syncLeft() {
+  pressed('#vehSeg', 'v', S.vehicle); pressed('#scSeg', 's', S.scen); pressed('#toolSeg', 't', S.tool); pressed('#spdSeg', 'x', S.speed);
+  $('#vehNote').textContent = VEH_NOTE[S.vehicle];
+  $('#rndBox').hidden = S.scen !== 'random';
+  $('#addBox').hidden = S.tool !== 'add';
+  $('#rndCount').value = S.rnd.count[S.vehicle]; $('#rndCountO').textContent = S.rnd.count[S.vehicle];
+  $('#rndCap').max = S.vehicle === 'heron' ? 1.0 : 2.0;
+  $('#rndCap').value = S.rnd.cap[S.vehicle]; $('#rndCapO').textContent = S.rnd.cap[S.vehicle].toFixed(2) + ' m/s';
+  $('#newR').value = S.newR[S.vehicle]; $('#newRO').textContent = S.newR[S.vehicle].toFixed(1) + ' m';
+  $('#hint').textContent = HINTS[S.tool];
+  $('#play').textContent = S.playing ? 'Pause' : 'Play';
+  canvas.style.cursor = S.tool === 'orbit' ? 'grab' : 'crosshair';
+}
+$$('#vehSeg button').forEach(b => b.addEventListener('click', () => { if (S.vehicle === b.dataset.v) return; S.vehicle = b.dataset.v; syncLeft(); renderParams(); build(); }));
+$$('#scSeg button').forEach(b => b.addEventListener('click', () => { S.scen = b.dataset.s; syncLeft(); build(); }));
+$$('#toolSeg button').forEach(b => b.addEventListener('click', () => { S.tool = b.dataset.t; syncLeft(); }));
+$$('#spdSeg button').forEach(b => b.addEventListener('click', () => { S.speed = +b.dataset.x; syncLeft(); }));
+$('#rndCount').addEventListener('input', e => { S.rnd.count[S.vehicle] = +e.target.value; syncLeft(); });
+$('#rndCount').addEventListener('change', () => build());
+$('#rndCap').addEventListener('input', e => { S.rnd.cap[S.vehicle] = +e.target.value; syncLeft(); });
+$('#rndCap').addEventListener('change', () => build());
+$('#reroll').addEventListener('click', () => { S.rnd.seed = (S.rnd.seed * 48271 + 7) % 2147483647; build(); });
+$('#newR').addEventListener('input', e => { S.newR[S.vehicle] = +e.target.value; syncLeft(); });
+$('#play').addEventListener('click', () => { S.playing = !S.playing; syncLeft(); updateLive(); });
+$('#replay').addEventListener('click', () => { build(false); S.playing = true; syncLeft(); });
+$('#step').addEventListener('click', () => { S.playing = false; syncLeft(); if (world.agents.some(a => a.status !== 'arrived')) { simStep(); acc = world.dt; } updateLive(); drawCharts(); renderMetrics(); });
+$$('#right .ctrl input').forEach(inp => inp.addEventListener('change', () => {
+  const on = ORDER.filter(c => c !== inp.dataset.c && S.ctrls[c]);
+  if (!inp.checked && on.length === 0) { inp.checked = true; toast('Keep at least one controller on'); return; }
+  S.ctrls[inp.dataset.c] = inp.checked;
+  inp.closest('.ctrl').dataset.off = String(!inp.checked);
+  build();
+}));
+const ovMap = { ovCircles: 'circles', ovRegions: 'regions', ovPred: 'pred', ovTrails: 'trails' };
+for (const [id, k] of Object.entries(ovMap)) $('#' + id).addEventListener('change', e => { S.ov[k] = e.target.checked; });
+$('#aboutBtn').addEventListener('click', () => { $('#about').hidden = false; $('#aboutClose').focus(); });
+$('#aboutClose').addEventListener('click', () => { $('#about').hidden = true; });
+$('#about').addEventListener('click', e => { if (e.target.id === 'about') $('#about').hidden = true; });
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea')) return;
+  if (e.key === 'Escape') $('#about').hidden = true;
+  if (e.key === ' ') { e.preventDefault(); S.playing = !S.playing; syncLeft(); }
+  if (e.key === 'r' || e.key === 'R') { build(false); }
+});
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+
+/* ------------------------------------------------------------ resize + boot */
+let lastLayout = '';
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  applyViewOffset();
+  const lay = getComputedStyle($('#left')).position + Math.round(w / 80) + Math.round(h / 80);
+  if (world && lay !== lastLayout) reframe();
+  lastLayout = lay;
+  drawCharts();
+}
+const ro = new ResizeObserver(resize); ro.observe(stage);
+const roPlots = new ResizeObserver(() => drawCharts()); roPlots.observe($('#plots'));
+readSwatches();
+syncLeft(); renderParams();
+renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+build();
+applyTheme();
+resize();
+requestAnimationFrame(t => { last = t; frame(t); });
+}
+</script>
+
+</body>
+</html>

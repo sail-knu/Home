@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TCCBF Playground</title>
+<meta name="description" content="Interactive 3D simulation of the turning-circle control barrier function (TCCBF) safety filter: COLREGs-compliant ship collision avoidance and decentralised multi-robot avoidance.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+<div class="mode" data-mode-root="ships">
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="27" r="11" fill="none" stroke="var(--stbd)" stroke-width="2.4"/>
+        <path d="M9 13 L27 13 L33 16 L27 19 L9 19 Z" fill="var(--accent)"/>
+        <line x1="20" y1="16" x2="20" y2="27" stroke="var(--stbd)" stroke-width="1.6" stroke-dasharray="2 2"/>
+      </svg>
+      <div>
+        <div class="titlerow">
+          <h1>TCCBF Playground</h1>
+          <div class="pages" role="group" aria-label="Playground"><button type="button" data-mode="ships" aria-pressed="true">Ships</button><button type="button" data-mode="robots" aria-pressed="false">Robots</button></div>
+        </div>
+        <p>Turning-circle CBF for COLREGs-compliant ship collision avoidance</p>
+      </div>
+    </div>
+    <nav class="scen" id="scen" aria-label="Scenario"></nav>
+  </header>
+
+  <main class="app">
+    <section class="stage" aria-label="Simulation">
+      <div class="view" id="view">
+        <div class="labels" id="labels" aria-hidden="true"></div>
+
+        <div class="hud hud-status" aria-live="off">
+          <div class="hs-top"><div class="pill clear" id="sPill">Clear · tracking route</div><span class="hs-time" id="sTime">0 s</span></div>
+          <dl>
+            <div><dt>Speed</dt><dd id="sSpeed">—</dd></div>
+            <div class="m-hide"><dt>Course</dt><dd id="sHdg">—</dd></div>
+            <div><dt>Nearest ship</dt><dd id="sSep">—</dd></div>
+            <div class="m-hide"><dt>Cross-track</dt><dd id="sXte">—</dd></div>
+            <div class="m-hide"><dt>Closest so far</dt><dd id="sMin">—</dd></div>
+            <div><dt id="sPredT">Predicted closest</dt><dd id="sPred">—</dd></div>
+          </dl>
+        </div>
+
+        <div class="hud hud-cam" role="group" aria-label="Camera">
+          <button type="button" data-cam="chase" aria-pressed="true">Chase</button>
+          <button type="button" data-cam="top" aria-pressed="false">Chart</button>
+          <button type="button" data-cam="overview" aria-pressed="false">Overview</button>
+          <button type="button" data-cam="bridge" aria-pressed="false">Bridge</button>
+          <button type="button" id="btnHome" class="ico" aria-label="Reset camera" title="Reset camera">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 3v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <div class="hud hud-legend" aria-label="Legend">
+          <span data-k="circles"><i class="lg lg-stbd"></i><span>Starboard turning circle</span></span>
+          <span data-k="barriers"><i class="lg lg-ring"></i><span>Barrier 2r<sub>s</sub> + R</span></span>
+          <span data-k="plan"><i class="lg lg-plan"></i><span>TCCBF prediction</span></span>
+          <span data-k="nominal"><i class="lg lg-nom"></i><span>Filter off</span></span>
+          <span data-k="fan"><i class="lg lg-ok"></i><span>Admissible turn</span></span>
+          <span data-k="fan"><i class="lg lg-bad"></i><span>Violates a barrier</span></span>
+        </div>
+
+        <div class="hud hud-tool" id="toolHint" hidden></div>
+
+        <div class="hud hud-play">
+          <button type="button" id="btnPlay" class="play" aria-label="Play" title="Play / pause (Space)">
+            <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>
+            <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" rx="1" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" rx="1" fill="currentColor"/></svg>
+          </button>
+          <button type="button" id="btnStep" class="btn" title="Advance 10 s (.)">+10 s</button>
+          <button type="button" id="btnReset" class="btn" title="Restart scenario (R)">Reset</button>
+          <div class="speeds" id="speeds" role="group" aria-label="Simulation speed"></div>
+          <div class="progress" aria-hidden="true"><div id="prog"></div></div>
+        </div>
+
+        <div class="toast" id="toast" hidden></div>
+        <div class="glerr" id="glError" hidden><b>WebGL is not available.</b> The 3D view needs WebGL; the controller, plots and target list still run.</div>
+      </div>
+
+      <div class="dock">
+        <section class="card">
+          <header><h2>Safety filter in input space</h2><span class="meta" id="qpInfo"></span></header>
+          <div class="fig"><canvas id="cvInput" role="img" aria-label="Turn rate versus acceleration plane with the LOS-PD command, the QP solution and the half-planes excluded by each active barrier"></canvas></div>
+          <p class="cap"><span><i class="lg lg-pd"></i>LOS-PD command</span><span><i class="lg lg-qp"></i>QP output</span><span><i class="lg lg-hatch"></i>excluded by a barrier</span><span><i class="lg lg-adm"></i>admissible set</span></p>
+        </section>
+        <section class="card">
+          <header><h2>Targets</h2><span class="meta">seen from the own ship · m, s</span></header>
+          <div class="scroll">
+            <table class="enc">
+              <thead><tr><th>Ship</th><th>Encounter</th><th class="n">Range</th><th class="n">DCPA</th><th class="n">TCPA</th><th class="n" title="Turning-circle clearance ‖c − p_t‖ − (2r_s + R); negative means h &lt; 0">h̃</th></tr></thead>
+              <tbody id="encBody"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="card">
+          <header><h2>Own-ship signals</h2><span class="meta"><span><i class="lg lg-qpl"></i>QP</span><span><i class="lg lg-pdl"></i>PD</span></span></header>
+          <div class="fig"><canvas id="cvSig" role="img" aria-label="Speed, acceleration, turn rate and turning-circle clearance over time"></canvas></div>
+        </section>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="Settings">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" aria-controls="pane-ctl">Controller</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="pane-traffic">Traffic</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="pane-disp">Display</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="pane-method">Method</button>
+      </div>
+
+      <div class="pane" id="pane-ctl" role="tabpanel">
+        <section>
+          <h3>Safety filter</h3>
+          <div class="seg">
+            <button type="button" data-filter="on" aria-pressed="true">TCCBF-QP</button>
+            <button type="button" data-filter="off" aria-pressed="false">Off · LOS-PD only</button>
+          </div>
+          <div id="sl-ctl"></div>
+          <p class="readout" id="rReadout"></p>
+        </section>
+        <section>
+          <h3>Guidance</h3>
+          <div id="sl-guid"></div>
+        </section>
+        <section>
+          <h3>QP weights</h3>
+          <div class="weights" id="weights"></div>
+          <p class="hint">Cost: w<sub>a</sub>(a − a<sub>PD</sub>)² + w<sub>Δa</sub>(a − a<sub>prev</sub>)² + w<sub>r</sub>(r − r<sub>PD</sub>)² + w<sub>Δr</sub>(r − r<sub>prev</sub>)² + w<sub>s</sub>s²</p>
+        </section>
+        <section>
+          <h3>Reproduction details</h3>
+          <label class="ck"><input type="checkbox" id="exactRdot"><span>Exact chain rule ∂R/∂u = k / r<sub>max</sub> in the barrier derivative. The MATLAB code uses 1 / r<sub>max</sub>.</span></label>
+          <label class="ck"><input type="checkbox" id="absBearing" checked><span>Absolute bearing in the own ship's COLREGs classifier, as in the MATLAB code. It equals the relative bearing only while the own ship heads east; untick for the relative bearing.</span></label>
+          <label class="ck"><input type="checkbox" id="latch"><span>Hold the give-way role while the risk persists (Rules 8 and 13(d)). Without it, the own ship's own starboard turn can re-label a head-on or overtaken target as a port-side crossing and release the barrier. Not in the paper code.</span></label>
+          <button type="button" class="btn wide" id="btnPaper">Restore paper parameters</button>
+        </section>
+      </div>
+
+      <div class="pane" id="pane-traffic" role="tabpanel" hidden>
+        <section>
+          <h3>Scenario</h3>
+          <p class="note" id="scNote"></p>
+          <div id="randomBox" hidden><button type="button" class="btn wide" id="btnRandom">New random traffic</button></div>
+        </section>
+        <section>
+          <h3>Edit traffic</h3>
+          <div class="seg">
+            <button type="button" data-tool="inspect" aria-pressed="true">Inspect</button>
+            <button type="button" data-tool="add" aria-pressed="false">Add ship</button>
+            <button type="button" data-tool="remove" aria-pressed="false">Remove</button>
+          </div>
+          <div id="sl-traffic"></div>
+          <p class="hint">Added ships join the scenario definition, so Reset replays them from the time they were added.</p>
+        </section>
+        <section>
+          <h3>Traffic behaviour</h3>
+          <div class="seg">
+            <button type="button" data-traffic="own" aria-pressed="true">Constant velocity</button>
+            <button type="button" data-traffic="all" aria-pressed="false">All ships run TCCBF</button>
+          </div>
+          <p class="hint">The paper controls only the own ship. The second option gives every vessel the same controller on its own waypoint line.</p>
+        </section>
+        <section>
+          <h3>Collision-risk filter</h3>
+          <div id="sl-risk"></div>
+          <p class="hint">A target is an encounter when TCPA ≥ 0 and either TCPA and DCPA are both under their thresholds or the range is under its threshold.</p>
+        </section>
+      </div>
+
+      <div class="pane" id="pane-disp" role="tabpanel" hidden>
+        <section>
+          <h3>Overlays</h3>
+          <div id="toggles"></div>
+        </section>
+        <section>
+          <h3>Prediction</h3>
+          <div id="sl-disp"></div>
+        </section>
+        <section>
+          <h3>Scene light</h3>
+          <div class="seg">
+            <button type="button" data-scene="auto" aria-pressed="true">Match page</button>
+            <button type="button" data-scene="day" aria-pressed="false">Day</button>
+            <button type="button" data-scene="night" aria-pressed="false">Night</button>
+          </div>
+          <p class="hint">At night every ship shows its Rule 21 lights: masthead, red port and green starboard sidelights, sternlight.</p>
+        </section>
+        <section>
+          <h3>Keys</h3>
+          <p class="hint">Space play or pause · . advance 10 s · R reset · 1 chase, 2 chart, 3 overview, 4 bridge. Drag to orbit, right-drag to pan, scroll to zoom.</p>
+        </section>
+      </div>
+
+      <div class="pane method" id="pane-method" role="tabpanel" hidden>
+        <section>
+          <h3>Keep an escape circle clear</h3>
+          <p>If the circle the own ship would sweep in a starboard turn stays clear of every vessel it must give way to, a COLREGs-compliant starboard escape always exists. TCCBF turns that statement into one linear constraint per target.</p>
+          <svg class="diagram" viewBox="0 0 340 215" role="img" aria-label="Own ship with its starboard turning circle of radius R; the circle centre c must stay outside the barrier ring of radius 2 r_s plus R around the target">
+            <circle cx="70" cy="45" r="45" fill="none" stroke="var(--port)" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>
+            <circle cx="70" cy="135" r="45" fill="none" stroke="var(--stbd)" stroke-width="2.4"/>
+            <circle cx="250" cy="125" r="73" fill="var(--sea)" fill-opacity=".07" stroke="var(--sea)" stroke-width="1.6" stroke-dasharray="6 4"/>
+            <circle cx="250" cy="125" r="14" fill="var(--sea)" fill-opacity=".2"/>
+            <circle cx="70" cy="90" r="14" fill="#e73133" fill-opacity=".15"/>
+            <line x1="70" y1="90" x2="70" y2="135" stroke="var(--stbd)" stroke-width="1.4" stroke-dasharray="3 3"/>
+            <line x1="70" y1="135" x2="250" y2="125" stroke="var(--ink)" stroke-width="1.2"/>
+            <line x1="250" y1="125" x2="302" y2="74" stroke="var(--sea)" stroke-width="1.2"/>
+            <path d="M52 85 L80 85 L90 90 L80 95 L52 95 Z" fill="#e73133"/>
+            <path d="M268 120 L242 120 L233 125 L242 130 L268 130 Z" fill="#4b8bbf"/>
+            <circle cx="70" cy="135" r="3.5" fill="var(--stbd)"/>
+            <g class="dlab">
+              <text x="76" y="116">R</text>
+              <text x="58" y="152">c</text>
+              <text x="44" y="80">p</text>
+              <text x="254" y="148">p<tspan baseline-shift="sub" font-size="10">t</tspan></text>
+              <text x="282" y="92">2r<tspan baseline-shift="sub" font-size="10">s</tspan> + R</text>
+              <text x="132" y="122">‖c − p<tspan baseline-shift="sub" font-size="10">t</tspan>‖</text>
+              <text x="8" y="206" class="dsmall">h ≥ 0 ⇔ c stays outside the dashed barrier ring</text>
+            </g>
+          </svg>
+        </section>
+        <section>
+          <h3>Ship model</h3>
+          <p class="eq">ẋ = u cos ψ,&ensp; ẏ = u sin ψ,&ensp; ψ̇ = r,&ensp; u̇ = a</p>
+          <p>Inputs are acceleration a and turn rate r, bounded by a<sub>max</sub> and r<sub>max</sub>. Euler integration, dt = 1 s.</p>
+        </section>
+        <section>
+          <h3>Barrier</h3>
+          <p class="eq">c = p + R [cos(ψ − π/2), sin(ψ − π/2)],&ensp; R = k u / r<sub>max</sub></p>
+          <p class="eq">h = ‖c − p<sub>t</sub>‖² − (2r<sub>s</sub> + R)²</p>
+          <p>The centre c moves with ψ and the radius R with u, so ḣ depends on r and a directly. The barrier has relative degree one and needs no higher-order terms.</p>
+        </section>
+        <section>
+          <h3>Safety filter</h3>
+          <p class="eq">min<sub>a, r, s</sub> J(a, r) + w<sub>s</sub>s²&ensp; s.t.&ensp; ḣ<sub>i</sub> + γ h<sub>i</sub> ≥ −s,&ensp; |a| ≤ a<sub>max</sub>,&ensp; |r| ≤ r<sub>max</sub>,&ensp; s ≥ 0</p>
+          <p>J pulls the input toward the LOS-PD command and the previous input. One row is added for each give-way target forward of the beam.</p>
+        </section>
+        <section>
+          <h3>COLREGs side selection</h3>
+          <div class="scroll">
+            <table class="rules">
+              <thead><tr><th>Encounter</th><th>Rule</th><th>Own ship</th><th>Barrier</th></tr></thead>
+              <tbody>
+                <tr><td>Head-on</td><td>14</td><td>give-way</td><td>starboard circle</td></tr>
+                <tr><td>Overtaking</td><td>13</td><td>give-way</td><td>starboard circle</td></tr>
+                <tr><td>Crossing, target to starboard</td><td>15</td><td>give-way</td><td>starboard circle</td></tr>
+                <tr><td>Crossing, target to port</td><td>17</td><td>stand-on</td><td>none</td></tr>
+                <tr><td>Overtaken</td><td>13</td><td>stand-on</td><td>none</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Head-on: relative heading within ±22.5° of reciprocal. Crossing: relative heading 67.5° to 157.5° either side. Overtaking and overtaken use the 112.5° stern sector.</p>
+        </section>
+        <section>
+          <h3>About this reproduction</h3>
+          <p>A line-by-line port of <code>big_Ship.m</code> and the 7-ship main script, with the same gains, weights and thresholds. OSQP is replaced by an exact active-set solver for the three-variable QP. The fan of arcs and the closed-loop predictions are visual aids; the controller itself plans nothing ahead. Ships are drawn 700 m long, as in the paper figures.</p>
+        </section>
+      </div>
+    </aside>
+  </main>
+</div>
+</div>
+
+<template id="tpl-robots">
+<div class="mode" data-mode-root="robots">
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="27" r="11" fill="none" stroke="var(--stbd)" stroke-width="2.4"/>
+        <circle cx="20" cy="15" r="8" fill="var(--accent)"/>
+        <path d="M24 15 L19 12 L19 18 Z" fill="#fff"/>
+        <line x1="20" y1="15" x2="20" y2="27" stroke="var(--stbd)" stroke-width="1.6" stroke-dasharray="2 2"/>
+      </svg>
+      <div>
+        <div class="titlerow">
+          <h1>TCCBF Playground</h1>
+          <div class="pages" role="group" aria-label="Playground"><button type="button" data-mode="ships" aria-pressed="false">Ships</button><button type="button" data-mode="robots" aria-pressed="true">Robots</button></div>
+        </div>
+        <p>Multi-robot avoidance: every robot runs its own turning-circle CBF filter, with no communication</p>
+      </div>
+    </div>
+    <nav class="scen" id="scen" aria-label="Scenario"></nav>
+  </header>
+
+  <main class="app">
+    <section class="stage" aria-label="Simulation">
+      <div class="view lab" id="view">
+        <div class="labels" id="labels" aria-hidden="true"></div>
+
+        <div class="hud hud-status">
+          <div class="hs-top"><div class="pill clear" id="sPill">Tracking goals</div><span class="hs-time" id="sTime">t 0.0 s</span></div>
+          <dl>
+            <div><dt>Arrived</dt><dd id="sArr">—</dd></div>
+            <div><dt>Closest pair now</dt><dd id="sSep">—</dd></div>
+            <div class="m-hide"><dt>Closest so far</dt><dd id="sMin">—</dd></div>
+            <div class="m-hide"><dt>Avoiding now</dt><dd id="sAvoid">—</dd></div>
+            <div><dt>Disc overlaps</dt><dd id="sOv">—</dd></div>
+            <div><dt>Contacts</dt><dd id="sCt">—</dd></div>
+          </dl>
+        </div>
+
+        <div class="hud hud-cam" role="group" aria-label="Camera">
+          <button type="button" data-cam="orbit" aria-pressed="true">Orbit</button>
+          <button type="button" data-cam="top" aria-pressed="false">Top</button>
+          <button type="button" data-cam="follow" aria-pressed="false">Follow</button>
+          <button type="button" data-cam="eye" aria-pressed="false">Robot eye</button>
+          <button type="button" id="btnHome" class="ico" aria-label="Reset camera" title="Reset camera">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 3v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <div class="hud hud-legend" aria-label="Legend">
+          <span data-k="tcAll"><i class="lg lg-stbd"></i><span>Starboard turning circle</span></span>
+          <span data-k="barriers"><i class="lg lg-ring"></i><span>Barrier 2r<sub>s</sub> + R</span></span>
+          <span data-k="plan"><i class="lg lg-dash"></i><span>Closed-loop prediction</span></span>
+          <span data-k="fan"><i class="lg lg-ok"></i><span>Admissible turn</span></span>
+          <span data-k="fan"><i class="lg lg-bad"></i><span>Violates a barrier</span></span>
+          <span><i class="lg lg-led"></i><span>LED: tracking, avoiding, arrived</span></span>
+        </div>
+
+        <div class="hud hud-tool" id="toolHint" hidden></div>
+
+        <div class="hud hud-play">
+          <button type="button" id="btnPlay" class="play" aria-label="Play" title="Play / pause (Space)">
+            <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>
+            <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" rx="1" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" rx="1" fill="currentColor"/></svg>
+          </button>
+          <button type="button" id="btnStep" class="btn" title="Advance 0.5 s (.)">+0.5 s</button>
+          <button type="button" id="btnReset" class="btn" title="Restart scenario (R)">Reset</button>
+          <div class="speeds" id="speeds" role="group" aria-label="Simulation speed"></div>
+          <div class="progress" aria-hidden="true"><div id="prog"></div></div>
+        </div>
+
+        <div class="toast" id="toast" hidden></div>
+        <div class="glerr" id="glError" hidden><b>WebGL is not available.</b> The 3D view needs WebGL.</div>
+      </div>
+
+      <div class="dock">
+        <section class="card">
+          <header><h2>Selected robot's QP</h2><span class="meta" id="qpInfo"></span></header>
+          <div class="fig"><canvas id="cvInput" role="img" aria-label="Turn rate versus acceleration plane for the selected robot, with its nominal command, QP solution and the half-planes excluded by each active barrier"></canvas></div>
+          <p class="cap"><span><i class="lg lg-pd"></i>nominal</span><span><i class="lg lg-qp"></i>QP output</span><span><i class="lg lg-hatch"></i>excluded</span><span><i class="lg lg-adm"></i>admissible</span></p>
+        </section>
+        <section class="card">
+          <header><h2>Robots</h2><span class="meta">click a row to select · m, m/s</span></header>
+          <div class="scroll">
+            <table class="enc rob">
+              <thead><tr><th>Robot</th><th>Status</th><th class="n">v</th><th class="n">To goal</th><th class="n">Nearest</th><th class="n" title="Active barrier rows in this robot's QP">Rows</th></tr></thead>
+              <tbody id="robBody"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="card">
+          <header><h2 id="sigTitle">Signals</h2><span class="meta"><span><i class="lg lg-qpl"></i>QP</span><span><i class="lg lg-pdl"></i>nominal</span></span></header>
+          <div class="fig"><canvas id="cvSig" role="img" aria-label="Selected robot speed, acceleration, turn rate, barrier clearance, and the team's closest-pair distance over time"></canvas></div>
+        </section>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="Settings">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" aria-controls="pane-ctl">Controller</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="pane-team">Team</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="pane-disp">Display</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="pane-method">Method</button>
+      </div>
+
+      <div class="pane" id="pane-ctl" role="tabpanel">
+        <section>
+          <h3>Safety filter</h3>
+          <div class="seg">
+            <button type="button" data-filter="on" aria-pressed="true">TCCBF-QP</button>
+            <button type="button" data-filter="off" aria-pressed="false">Off · nominal only</button>
+          </div>
+          <div id="sl-ctl"></div>
+          <p class="readout" id="rReadout"></p>
+        </section>
+        <section>
+          <h3>Which neighbours get a barrier</h3>
+          <div class="seg">
+            <button type="button" data-side="all" aria-pressed="true">Every risky robot</button>
+            <button type="button" data-side="colregs" aria-pressed="false">COLREGs give-way</button>
+          </div>
+          <label class="ck"><input type="checkbox" id="aheadOnly" checked><span>Only neighbours forward of the beam, as in the paper code.</span></label>
+          <label class="ck"><input type="checkbox" id="latch"><span>Hold the give-way role while the risk persists (COLREGs rule only).</span></label>
+          <label class="ck"><input type="checkbox" id="exactRdot"><span>Exact chain rule ∂R/∂v = k / ω<sub>max</sub> (the paper code uses 1 / ω<sub>max</sub>).</span></label>
+          <p class="hint">The paper rule adds the starboard circle only for head-on, overtaking and starboard-crossing encounters; a stand-on robot keeps course and relies on the other robot.</p>
+        </section>
+        <section>
+          <h3>Nominal controller</h3>
+          <div id="sl-guid"></div>
+        </section>
+        <section>
+          <h3>QP weights</h3>
+          <div class="weights" id="weights"></div>
+          <button type="button" class="btn wide" id="btnDefaults">Restore robot defaults</button>
+        </section>
+      </div>
+
+      <div class="pane" id="pane-team" role="tabpanel" hidden>
+        <section>
+          <h3>Scenario</h3>
+          <p class="note" id="scNote"></p>
+          <div id="sl-scen"></div>
+          <div id="randomBox" hidden><button type="button" class="btn wide" id="btnRandom">New random goals</button></div>
+        </section>
+        <section>
+          <h3>Edit the team</h3>
+          <div class="seg">
+            <button type="button" data-tool="inspect" aria-pressed="true">Select</button>
+            <button type="button" data-tool="add" aria-pressed="false">Add robot</button>
+            <button type="button" data-tool="remove" aria-pressed="false">Remove</button>
+          </div>
+          <p class="hint">Add robot: press on the floor for the start and drag to the goal. Added robots replay from the moment they were added after Reset.</p>
+        </section>
+        <section>
+          <h3>Collision-risk filter</h3>
+          <div id="sl-risk"></div>
+          <p class="hint">Same test as the ship code: TCPA ≥ 0 and either TCPA and DCPA under their thresholds or range under its threshold.</p>
+        </section>
+      </div>
+
+      <div class="pane" id="pane-disp" role="tabpanel" hidden>
+        <section>
+          <h3>Overlays</h3>
+          <div id="toggles"></div>
+        </section>
+        <section>
+          <h3>Prediction</h3>
+          <div id="sl-disp"></div>
+        </section>
+        <section>
+          <h3>Keys</h3>
+          <p class="hint">Space play or pause · . advance 0.5 s · R reset · 1 orbit, 2 top, 3 follow, 4 robot eye. Click a robot to select it.</p>
+        </section>
+      </div>
+
+      <div class="pane method" id="pane-method" role="tabpanel" hidden>
+        <section>
+          <h3>From ships to robots</h3>
+          <p>The robots use the ship code's model and filter unchanged in form: a unicycle with inputs a and ω, a starboard turning circle, and one barrier row per risky neighbour in a three-variable QP. Each robot solves its own QP and treats the others as constant-velocity obstacles, so nothing is shared but positions and velocities.</p>
+          <p class="eq">ẋ = v cos ψ,&ensp; ẏ = v sin ψ,&ensp; ψ̇ = ω,&ensp; v̇ = a,&ensp; 0 ≤ v ≤ v<sub>max</sub></p>
+          <p class="eq">c = p + R [sin ψ, −cos ψ],&ensp; R = R<sub>0</sub> + k v / ω<sub>max</sub></p>
+          <p class="eq">h<sub>ij</sub> = ‖c<sub>i</sub> − p<sub>j</sub>‖² − (2r<sub>s</sub> + R)²,&ensp; ḣ<sub>ij</sub> + γ h<sub>ij</sub> ≥ −s</p>
+        </section>
+        <section>
+          <h3>Two changes a robot needs</h3>
+          <p><b>A floor on the circle radius, R<sub>0</sub>.</b> Ships never stop, robots do. With R<sub>0</sub> = 0 a stopped robot's circle shrinks onto its centre, ∂ḣ/∂ω becomes zero and two robots that meet nose to nose stay frozen. With R<sub>0</sub> &gt; 0 a stopped robot still escapes by turning to starboard. R<sub>0</sub> = 0 gives the paper's barrier.</p>
+          <p><b>A cruise floor in the nominal speed.</b> The goal controller keeps a fraction of v<sub>max</sub> while the robot faces away from its goal, so its turning circle stays large enough to steer around others.</p>
+          <p>The nominal controller is the ship's LOS guidance on the start-to-goal line, with v<sub>d</sub> = min(v<sub>max</sub>, k<sub>g</sub>d<sub>goal</sub>)·(c + (1 − c) max(0, cos e<sub>ψ</sub>)).</p>
+        </section>
+        <section>
+          <h3>Benchmark</h3>
+          <p>Runs every scenario to the end with the current settings, once per neighbour rule, without drawing.</p>
+          <button type="button" class="btn wide" id="btnBench">Run all scenarios</button>
+          <div class="scroll"><table class="rules" id="bench" hidden><thead><tr><th>Scenario</th><th>Rule</th><th>Arrived</th><th class="n">Time s</th><th class="n">Closest m</th><th class="n">Contacts</th></tr></thead><tbody></tbody></table></div>
+          <p class="hint">A contact is two bodies closer than 0.34 m; a disc overlap is two robots closer than 2r<sub>s</sub>. Dense symmetric crowds can still deadlock, as with other reactive CBF filters.</p>
+        </section>
+      </div>
+    </aside>
+  </main>
+</div>
+</template>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/Line2.js"></script>
+<script src="js/core.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/plots.js"></script>
+<script src="js/app.js"></script>
+<script src="js/robots-core.js"></script>
+<script src="js/robots-scene.js"></script>
+<script src="js/robots-app.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
