@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MMMPC 체험 · SAIL 랩 데이</title>
+<meta name="description" content="학부생 체험용 MMMPC 데모: 로봇과 선박이 장애물을 어느 쪽으로 피할지 여러 경로를 동시에 계산해 고르는 과정을 직접 조작해 봅니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="labday.css">
+<style>
+/* MMMPC engine views: 2D canvas, Three.js layer and its floating labels */
+#sim{touch-action:none;cursor:crosshair}
+#view3d{position:absolute;left:0;top:0;right:0;z-index:2}
+#view3d canvas{display:block;width:100%;height:100%;touch-action:none}
+#labels3d{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab3d{position:absolute;left:0;top:0;font:600 12px var(--mono);padding:1px 6px;border-radius:5px;background:rgba(4,9,18,.82);color:#fde68a;white-space:nowrap}
+.lab3d.b{color:#f0abfc}.lab3d.h{color:#dbe5f3}.lab3d.bad{color:#fecaca}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="brand" href="../../index.html">SAIL<small>랩 데이 체험</small></a>
+    <nav class="demos" aria-label="체험 데모">
+      <a href="mmmpc.html" aria-current="page">① 어느 쪽으로 피할까? <small>MMMPC</small></a>
+      <a href="colregs.html">② 바다 위 교통 규칙 <small>COLREGs</small></a>
+    </nav>
+    <a class="full" href="../mmmpc.html" target="_blank" rel="noopener">연구용 전체 버전 ↗</a>
+  </header>
+
+  <main class="layout">
+    <section>
+      <div class="intro">
+        <h1 id="title">장애물을 어느 쪽으로 피할까?</h1>
+        <p id="lead"></p>
+      </div>
+      <div class="scene">
+        <div class="view-box" id="stack">
+          <canvas id="sim" class="scene-h" aria-label="시뮬레이션 화면"></canvas>
+          <div id="view3d" hidden><div id="labels3d"></div></div>
+
+          <div class="hud hud-status" aria-live="polite">
+            <span class="pill" id="statusPill" data-s="run">주행 중</span>
+            <span class="sub" id="modeCount"></span>
+            <span class="sub">도착 <b id="cntGoal">0</b>회 · 충돌 <b id="cntHit">0</b>회</span>
+          </div>
+          <div class="hud hud-view" id="viewGroup" role="group" aria-label="보는 방향">
+            <button type="button" data-viewmode="orbit">3D</button>
+            <button type="button" data-viewmode="follow">따라가기</button>
+            <button type="button" data-viewmode="top">위에서</button>
+          </div>
+          <div class="hud tool-tip" id="toolTip"></div>
+          <div class="hud hud-legend" id="legend">
+            <span><i class="lg" style="background:var(--sel)"></i>고른 경로</span>
+            <span data-mm><i class="lg" style="background:var(--cand)"></i>함께 계산한 다른 경로</span>
+            <span data-mm><i class="lg" style="background:var(--danger)"></i>부딪힐 위험이 있는 경로</span>
+            <span data-mm><i class="lg ring" style="border-color:var(--branch)"></i>피할 방향을 고르는 장애물</span>
+            <span><i class="lg dot" style="background:var(--warn)"></i>움직이는 장애물이 갈 곳</span>
+          </div>
+          <div class="toast" id="toast" hidden></div>
+        </div>
+        <div class="hud hud-play">
+          <button type="button" class="btn play" id="pauseBtn">❚❚ 일시정지</button>
+          <button type="button" class="btn" id="replayBtn">↺ 처음부터</button>
+          <button type="button" class="btn" id="randomizeBtn">새로 섞기</button>
+          <div class="speeds" role="group" aria-label="속도"><span>속도</span>
+            <button type="button" data-speed="0.5">느리게</button>
+            <button type="button" data-speed="1">보통</button>
+            <button type="button" data-speed="2">빠르게</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h2><span class="num">1</span>무엇을 움직일까요?</h2>
+        <div class="seg" role="group" aria-label="이동체">
+          <button type="button" data-case="unicycle">로봇<small>사람들 사이를 지나가요</small></button>
+          <button type="button" data-case="ship">선박<small>넓은 바다를 항해해요</small></button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">2</span>상황 고르기</h2>
+        <div class="scen" id="scenarioGroup" role="group" aria-label="상황"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">3</span>직접 바꿔 보기</h2>
+        <div class="seg" role="group" aria-label="도구">
+          <button type="button" data-tool="goal">목표 지정</button>
+          <button type="button" data-tool="add">장애물 추가</button>
+          <button type="button" data-tool="remove">장애물 삭제</button>
+        </div>
+        <p class="note tool-note" id="toolNote"></p>
+        <div class="row"><button type="button" class="btn" id="clearBtn">장애물 모두 지우기</button></div>
+        <div class="chips" id="layers" aria-label="화면 표시"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">4</span>방법 비교하기</h2>
+        <div class="seg" role="group" aria-label="방법">
+          <button type="button" data-method="mm">MMMPC<small>우리 연구실 방법</small></button>
+          <button type="button" data-method="ed">기존 방법<small>거리만 보고 피하기</small></button>
+        </div>
+        <p class="note" id="methodNote"></p>
+      </section>
+
+      <section class="card mission">
+        <h2>도전 과제</h2>
+        <ol id="missions"></ol>
+      </section>
+
+      <details class="card how">
+        <summary>어떻게 동작하나요?</summary>
+        <p><b>돌 수 있는 만큼만 피할 수 있어요.</b> 로봇과 배는 옆으로 미끄러지듯 움직일 수 없고, 자동차처럼 앞으로 가면서 방향을 틀어야 합니다.</p>
+        <svg viewBox="0 0 320 120" role="img" aria-label="이동체 양옆에 그린 두 선회원과 장애물">
+          <circle cx="110" cy="35" r="32" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="5 4"/>
+          <circle cx="110" cy="99" r="32" fill="none" stroke="#10b981" stroke-width="2.4"/>
+          <path d="M96 60 L122 60 L130 67 L122 74 L96 74 Z" fill="#e8eefa"/>
+          <circle cx="235" cy="45" r="20" fill="rgba(239,68,68,.25)" stroke="#ef4444" stroke-width="1.5"/>
+          <text x="210" y="96" fill="#9fb0c6" font-size="12">장애물</text>
+          <text x="6" y="40" fill="#fca5a5" font-size="12">왼쪽 선회원</text>
+          <text x="6" y="104" fill="#86efac" font-size="12">오른쪽 선회원</text>
+        </svg>
+        <p><b>선회원</b>은 최대로 꺾었을 때 그리게 되는 원입니다. 한쪽 선회원이 장애물과 겹치지 않으면, 그쪽으로 돌아서 언제든 피할 수 있습니다. 이것이 <b>TC-CBF</b>(선회원 기반 제어장벽함수)입니다.</p>
+        <p><b>왼쪽? 오른쪽? 전부 계산해 봐요.</b> 장애물마다 두 갈래가 있으니 가까운 장애물이 4개면 2×2×2×2 = 16가지 길이 생깁니다. <b>MMMPC</b>는 매 순간 16가지를 모두 계산하고 가장 안전하고 빠른 길(주황 선)을 고릅니다.</p>
+        <p><b>기존 방법</b>은 장애물까지의 거리만 봐서 어느 쪽으로 갈지 정하지 못하고 머뭇거리거나 멈추기 쉽습니다.</p>
+      </details>
+
+      <p class="paper">관련 논문 · <b>Multimodal Trajectory Planning for Surface Vehicles using Turning Circle-based Control Barrier Function</b>, Changyu Lee (Under Revision)</p>
+    </aside>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="mmmpc-engine.js"></script>
+<script>
+/* Lab-day UI for the MMMPC engine: a few big choices instead of solver parameters. */
+(function () {
+'use strict';
+const C = window.MMCore, Rd = window.PGRender;
+const $ = id => document.getElementById(id);
+const $$ = sel => document.querySelectorAll(sel);
+const clamp = C.clamp;
+
+const WORDS = {
+  unicycle: {
+    who: '로봇', obs: '사람', hit: '충돌!',
+    lead: '로봇은 장애물마다 <b>왼쪽으로 지나갈지 오른쪽으로 지나갈지</b> 정해야 합니다. MMMPC는 가능한 경우를 <b>한꺼번에 계산해 보고</b> 가장 좋은 길을 고릅니다. 바닥을 클릭해서 목표를 바꿔 보세요.',
+    scen: [
+      ['random', '사람 많은 광장', '제각각 걸어 다녀요'],
+      ['headon', '정면 마주침', '한 사람이 마주 걸어와요'],
+      ['crossing', '가로지르는 행렬', '줄지어 앞을 지나가요'],
+      ['overtake', '추월하기', '느린 사람을 앞질러요'],
+      ['gauntlet', '사람 벽', '틈은 하나뿐이에요'],
+    ],
+  },
+  ship: {
+    who: '배', obs: '배', hit: '안전 구역 침범!',
+    lead: '큰 배는 급하게 돌 수 없어서 <b>미리, 올바른 쪽으로</b> 피해야 합니다. MMMPC는 다른 배마다 왼쪽·오른쪽 경우를 <b>한꺼번에 계산해 보고</b> 가장 좋은 항로를 고릅니다. 바다를 클릭해서 목적지를 바꿔 보세요.',
+    scen: [
+      ['random', '넓은 바다', '여러 배가 오가요'],
+      ['headon', '정면 마주침', '큰 배가 마주 와요'],
+      ['crossing', '항로 가로지르기', '배들이 앞을 지나가요'],
+      ['overtake', '추월하기', '느린 배를 앞질러요'],
+      ['gauntlet', '고정 장애물', '멈춘 장애물 사이로'],
+    ],
+  },
+};
+const MISSIONS = {
+  unicycle: [
+    '<b>정면 마주침</b>을 고르세요. 로봇은 어느 쪽으로 비켜 가나요?',
+    '<b>4. 방법 비교</b>에서 <b>기존 방법</b>으로 바꿔 같은 상황을 다시 보세요. 무엇이 달라졌나요?',
+    '<b>장애물 추가</b>를 누르고 로봇 앞을 막아 보세요. 끌었다 놓으면 움직이는 장애물이 됩니다.',
+    '로봇을 부딪히게 만들 수 있나요? 위의 충돌 횟수를 확인해 보세요.',
+  ],
+  ship: [
+    '<b>정면 마주침</b>을 고르세요. 배는 언제부터 방향을 틀기 시작하나요?',
+    '<b>기존 방법</b>으로 바꿔 같은 상황을 다시 보세요. 무엇이 달라졌나요?',
+    '<b>장애물 추가</b>로 배의 항로 위에 다른 배를 놓아 보세요.',
+    '<b>위에서</b> 보기로 바꾸면 여러 후보 항로가 한눈에 보입니다.',
+  ],
+};
+const LAYERS = [['fan', '다른 후보 경로'], ['circles', '선회원'], ['tracks', '장애물이 갈 곳']];
+
+const S = {
+  pg: 'mmmpc', caseKey: 'unicycle', c: null, model: null, cfg: null, scen: 'headon', seed: 7, count: 12,
+  speedScale: 1, speed: 1, simSpeed: 1, patrol: true, world: null, planner: null, scnData: null,
+  paused: false, acc: 0, tool: 'goal', drag: null, lastUi: 0, hits: 0,
+  viewMode: 'orbit', has3d: false,
+  layers: { fan: true, circles: false, zones: false, tracks: true, ref: false, legend: false },
+  cam: { cx: 0, cy: 0, s: 1, fit: 0 }, view: { W: 800, H: 545, dpr: 1 },
+};
+const fmtLen = v => {
+  if (!Number.isFinite(v)) return '—';
+  if (S.caseKey === 'ship') return Math.abs(v) >= 1000 ? (v / 1000).toFixed(2) + ' km' : v.toFixed(0) + ' m';
+  return v.toFixed(2) + ' m';
+};
+S.fmtLen = fmtLen;
+const fmtTime = t => (S.caseKey === 'ship' ? (t < 600 ? t.toFixed(0) + '초' : (t / 60).toFixed(1) + '분') : t.toFixed(1) + '초');
+const W = () => WORDS[S.caseKey];
+
+// ------------------------------------------------------------------ setup
+function setCase(key) {
+  S.caseKey = key; S.c = C.CASES[key]; S.model = C.makeModel(S.c);
+  const method = S.cfg ? S.cfg.method : 'mm';
+  S.cfg = { method, M: S.c.M, Ng: S.c.Ng, N: S.c.N, alpha: S.c.alpha, eta: S.c.eta, iters: S.c.iters };
+  S.count = S.c.count;
+  S.planner = new C.Planner(S.c); S.planner.configure(S.cfg);
+  S.world = new C.World(S.c);
+  $$('[data-case]').forEach(b => b.classList.toggle('active', b.dataset.case === key));
+  $('lead').innerHTML = W().lead;
+  $('missions').innerHTML = MISSIONS[key].map(m => `<li>${m}</li>`).join('');
+  $('scenarioGroup').innerHTML = W().scen.map(([k, t, d]) => `<button type="button" data-scen="${k}">${t}<small>${d}</small></button>`).join('');
+  setSpeed(S.speed);
+  S.cam.fit = 0; fitCamera();
+  loadScenario(S.scen, S.seed);
+  if (S.has3d) PG3D.use(key);
+  setViewMode(S.viewMode);
+  setTool(S.tool);
+}
+
+function setViewMode(m) {
+  if (!S.has3d) m = 'top';
+  S.viewMode = m;
+  $('viewGroup').hidden = !S.has3d;
+  $('view3d').hidden = m === 'top';
+  cv.style.visibility = m === 'top' ? 'visible' : 'hidden';
+  if (m !== 'top') PG3D.setMode(m);
+  $$('[data-viewmode]').forEach(b => b.classList.toggle('active', b.dataset.viewmode === m));
+}
+
+function loadScenario(type, seed) {
+  S.scen = type; S.seed = seed;
+  S.scnData = C.buildScenario(S.c, type, seed, { count: S.count, speedScale: S.speedScale });
+  $$('[data-scen]').forEach(b => b.classList.toggle('active', b.dataset.scen === type));
+  $('randomizeBtn').hidden = type === 'headon' || type === 'overtake';
+  replay();
+}
+
+function replay() {
+  S.world.load(S.scnData); S.world.patrol = S.patrol;
+  S.planner.configure(S.cfg); S.planner.reset();
+  S.acc = 0; S.hits = 0;
+  S.world.control(S.planner, S.cfg); S.world.tNext = S.c.dtCtrl;
+  updateUi();
+}
+
+function refreshPlan() { if (S.paused || S.world.status !== 'run') S.world.control(S.planner, S.cfg); }
+
+function setMethod(m) {
+  S.cfg.method = m; S.planner.configure(S.cfg); refreshPlan();
+  $$('[data-method]').forEach(b => b.classList.toggle('active', b.dataset.method === m));
+  $$('#legend [data-mm]').forEach(e => { e.hidden = m !== 'mm'; });
+  $('methodNote').innerHTML = m === 'mm'
+    ? `가까운 장애물 ${S.cfg.M}개를 각각 왼쪽·오른쪽으로 피하는 <b>${2 ** S.cfg.M}가지 경로</b>를 매 순간 동시에 계산하고, 가장 좋은 하나를 고릅니다.`
+    : '장애물까지의 <b>거리만</b> 보고 피합니다. 어느 쪽으로 갈지 미리 정하지 않아서, 정면으로 마주치면 머뭇거리거나 멈추기 쉽습니다.';
+  updateUi();
+}
+
+function setSpeed(k) {
+  S.speed = k; S.simSpeed = S.c.simSpeed * k;
+  $$('[data-speed]').forEach(b => b.classList.toggle('active', +b.dataset.speed === k));
+}
+
+function setPaused(p) {
+  S.paused = p;
+  const b = $('pauseBtn');
+  b.textContent = p ? '▶ 계속하기' : '❚❚ 일시정지';
+  b.classList.toggle('paused', p);
+  updateUi();
+}
+
+function buildLayers() {
+  $('layers').innerHTML = LAYERS.map(([k, t]) => `<button type="button" class="chip${S.layers[k] ? ' on' : ''}" data-layer="${k}" aria-pressed="${S.layers[k]}"><i></i>${t}</button>`).join('');
+}
+
+function setTool(t) {
+  S.tool = t;
+  $$('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+  const who = W().who, ground = S.caseKey === 'ship' ? '바다' : '바닥';
+  $('toolTip').textContent = $('toolNote').textContent = {
+    goal: `${ground}를 클릭하면 ${who}가 그곳으로 갑니다. 장애물은 끌어서 옮길 수 있어요.`,
+    add: '클릭하면 멈춘 장애물, 끌었다 놓으면 그 방향으로 움직이는 장애물이 생깁니다.',
+    remove: '없앨 장애물을 클릭하세요.',
+  }[t];
+}
+
+// ------------------------------------------------------------------ world edits
+function addObstacle(x, y, r, vx, vy) {
+  const moving = Math.hypot(vx, vy) > 1e-9;
+  const o = { id: S.world.nextId++, x, y, r, vx, vy, kind: moving ? (S.caseKey === 'ship' ? 'wrap' : 'bounce') : 'static' };
+  S.world.obs.push(o); S.scnData.obs.push(Object.assign({}, o)); S.scnData.nextId = S.world.nextId; refreshPlan();
+}
+function removeObstacle(id) {
+  S.world.obs = S.world.obs.filter(o => o.id !== id); S.scnData.obs = S.scnData.obs.filter(o => o.id !== id);
+  S.world.overrides.delete(id); refreshPlan();
+}
+function setGoal(x, y) {
+  if (S.caseKey === 'unicycle') { const b = S.c.world; x = clamp(x, b.xmin + 0.3, b.xmax - 0.3); y = clamp(y, b.ymin + 0.3, b.ymax - 0.3); }
+  S.world.home = [S.world.x[0], S.world.x[1]];
+  S.world.setGoal(x, y);
+  refreshPlan();
+}
+
+// ------------------------------------------------------------------ camera and input
+function fitCamera() {
+  const b = S.c.world, mx = (b.xmax - b.xmin) * 0.03, my = (b.ymax - b.ymin) * 0.05;
+  const s = Math.min(S.view.W / (b.xmax - b.xmin + 2 * mx), S.view.H / (b.ymax - b.ymin + 2 * my));
+  S.cam = { cx: (b.xmin + b.xmax) / 2, cy: (b.ymin + b.ymax) / 2, s, fit: s };
+}
+const cv = $('sim');
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (r.width < 10) return;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  const old = S.cam; S.view = { W: r.width, H: r.height, dpr };
+  if (!old.fit) fitCamera();
+  else { const z = old.s / old.fit, cx = old.cx, cy = old.cy; fitCamera(); S.cam.s = S.cam.fit * z; S.cam.cx = cx; S.cam.cy = cy; }
+  if (S.has3d) { $('view3d').style.height = r.height + 'px'; PG3D.resize(r.width, r.height); }
+}
+const toWorld = ev => {
+  const r = cv.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
+  return [S.cam.cx + (px - S.view.W / 2) / S.cam.s, S.cam.cy - (py - S.view.H / 2) / S.cam.s, px, py];
+};
+function hitObstacle(wx, wy) {
+  let best = null, bd = Infinity;
+  for (const o of S.world.obs) {
+    const d = Math.hypot(o.x - wx, o.y - wy) - o.r;
+    if (d < 12 / S.cam.s && d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+const stack = $('stack');
+const is3D = () => S.viewMode !== 'top';
+const onScene = ev => ev.target === cv || (S.has3d && ev.target === PG3D.canvas);
+const sceneEl = () => (is3D() ? PG3D.canvas : cv);
+function evWorld(ev) {
+  if (is3D()) return PG3D.pick(ev.clientX, ev.clientY);
+  const p = toWorld(ev); return [p[0], p[1]];
+}
+function evHit(ev, p) {
+  if (is3D()) { const id = PG3D.pickObstacle(ev.clientX, ev.clientY); return id == null ? null : S.world.obs.find(o => o.id === id) || null; }
+  return p ? hitObstacle(p[0], p[1]) : null;
+}
+stack.addEventListener('contextmenu', e => { if (onScene(e)) e.preventDefault(); });
+stack.addEventListener('pointerdown', ev => {
+  if (!onScene(ev)) return;
+  ev.target.setPointerCapture(ev.pointerId);
+  const p = evWorld(ev), cx = ev.clientX, cy = ev.clientY;
+  if (ev.button === 1 || ev.button === 2 || (ev.button === 0 && ev.shiftKey)) { S.drag = { type: 'pan', lx: cx, ly: cy }; return; }
+  if (ev.button !== 0) return;
+  const hit = evHit(ev, p);
+  if (S.tool === 'remove' && hit) { removeObstacle(hit.id); return; }
+  if (hit && p && (S.tool === 'goal' || S.tool === 'add')) {
+    S.drag = { type: 'move', id: hit.id, dx: hit.x - p[0], dy: hit.y - p[1] }; sceneEl().style.cursor = 'grabbing'; return;
+  }
+  if (S.tool === 'add' && p) { const c = S.c; S.drag = { type: 'add', x: p[0], y: p[1], x2: p[0], y2: p[1], r: (c.oR[0] + c.oR[1]) / 2 }; return; }
+  if (is3D()) { S.drag = { type: 'click', lx: cx, ly: cy, x0: cx, y0: cy, moved: false, p }; return; }
+  if (S.tool === 'goal' && p) setGoal(p[0], p[1]);
+});
+stack.addEventListener('pointermove', ev => {
+  const d = S.drag;
+  if (!d) {
+    if (!onScene(ev)) return;
+    const hit = evHit(ev, evWorld(ev));
+    sceneEl().style.cursor = hit ? (S.tool === 'remove' ? 'pointer' : 'grab') : (is3D() ? 'default' : 'crosshair');
+    return;
+  }
+  const dx = ev.clientX - (d.lx || 0), dy = ev.clientY - (d.ly || 0);
+  if (d.type === 'pan') {
+    if (is3D()) PG3D.pan(dx, dy); else { S.cam.cx -= dx / S.cam.s; S.cam.cy += dy / S.cam.s; }
+    d.lx = ev.clientX; d.ly = ev.clientY;
+  } else if (d.type === 'click') {   // a drag that starts on empty floor orbits the 3D camera
+    if (!d.moved && Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) > 4) d.moved = true;
+    if (d.moved) PG3D.orbit(dx, dy);
+    d.lx = ev.clientX; d.ly = ev.clientY;
+  } else {
+    const p = evWorld(ev); if (!p) return;
+    if (d.type === 'move') {
+      const o = S.world.obs.find(q => q.id === d.id);
+      if (o) { o.x = p[0] + d.dx; o.y = p[1] + d.dy; if (S.paused) refreshPlan(); }
+    } else if (d.type === 'add') { d.x2 = p[0]; d.y2 = p[1]; }
+  }
+});
+function endDrag() {
+  const d = S.drag; S.drag = null; sceneEl().style.cursor = is3D() ? 'default' : 'crosshair';
+  if (!d) return;
+  if (d.type === 'click') { if (!d.moved && d.p && S.tool === 'goal') setGoal(d.p[0], d.p[1]); return; }
+  if (d.type === 'add') {
+    const c = S.c, Lw = Math.hypot(d.x2 - d.x, d.y2 - d.y);
+    let vx = 0, vy = 0, r = (c.stR[0] + c.stR[1]) / 2;
+    if (is3D() ? Lw > 0.25 * (S.caseKey === 'ship' ? 400 : 1) : Lw * S.cam.s > 10) {
+      vx = (d.x2 - d.x) / c.dragT; vy = (d.y2 - d.y) / c.dragT; r = d.r;
+      const v = Math.hypot(vx, vy), vmax = 2 * c.oV[1] * S.speedScale;
+      if (v > vmax) { vx *= vmax / v; vy *= vmax / v; }
+    }
+    addObstacle(d.x, d.y, r, vx, vy);
+  } else if (d.type === 'move') {
+    const o = S.world.obs.find(q => q.id === d.id), q = S.scnData.obs.find(z => z.id === d.id);
+    if (o && q) { q.x = o.x; q.y = o.y; }
+    refreshPlan();
+  }
+}
+stack.addEventListener('pointerup', () => { if (S.drag) endDrag(); });
+stack.addEventListener('pointercancel', () => { S.drag = null; });
+stack.addEventListener('wheel', ev => {
+  if (!onScene(ev)) return;
+  ev.preventDefault();
+  if (is3D()) { PG3D.zoom(ev.deltaY); return; }
+  const [wx, wy, px, py] = toWorld(ev), s = clamp(S.cam.s * Math.exp(-ev.deltaY * 0.0015), S.cam.fit * 0.4, S.cam.fit * 14);
+  S.cam.cx = wx - (px - S.view.W / 2) / s; S.cam.cy = wy + (py - S.view.H / 2) / s; S.cam.s = s;
+}, { passive: false });
+
+// ------------------------------------------------------------------ status and toast
+let toastTimer = 0;
+function toast(msg, bad) {
+  const t = $('toast'); t.textContent = msg; t.classList.toggle('bad', !!bad); t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+}
+function updateUi() {
+  const w = S.world; if (!w) return;
+  const st = w.status === 'run' ? (w.contact ? 'collision' : w.stalled ? 'stalled' : 'run') : w.status;
+  const who = W().who;
+  const names = { run: `${who}가 가는 중`, stalled: '길을 찾는 중…', goal: '도착!', collision: W().hit };
+  const pill = $('statusPill');
+  pill.dataset.s = st; pill.textContent = names[st] + (S.paused ? ' · 일시정지' : '');
+  const L = w.last;
+  $('modeCount').innerHTML = S.cfg.method === 'mm'
+    ? `지금 <b>${L ? L.K : 2 ** S.cfg.M}가지</b> 경로를 동시에 비교하는 중`
+    : '경로를 <b>1개</b>만 계산하는 중 (기존 방법)';
+  $('cntGoal').textContent = w.reached; $('cntHit').textContent = S.hits;
+}
+
+// ------------------------------------------------------------------ wiring
+$$('[data-case]').forEach(b => b.addEventListener('click', () => { if (b.dataset.case !== S.caseKey) setCase(b.dataset.case); }));
+$('scenarioGroup').addEventListener('click', ev => { const b = ev.target.closest('[data-scen]'); if (b) loadScenario(b.dataset.scen, S.seed); });
+$$('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+$$('[data-method]').forEach(b => b.addEventListener('click', () => setMethod(b.dataset.method)));
+$$('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
+$$('[data-viewmode]').forEach(b => b.addEventListener('click', () => setViewMode(b.dataset.viewmode)));
+$('layers').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-layer]'); if (!b) return;
+  const k = b.dataset.layer; S.layers[k] = !S.layers[k];
+  b.classList.toggle('on', S.layers[k]); b.setAttribute('aria-pressed', String(S.layers[k]));
+});
+$('randomizeBtn').addEventListener('click', () => loadScenario(S.scen, 1 + Math.floor(Math.random() * 999999)));
+$('replayBtn').addEventListener('click', replay);
+$('clearBtn').addEventListener('click', () => { S.world.obs = []; S.scnData.obs = []; S.world.overrides.clear(); refreshPlan(); });
+$('pauseBtn').addEventListener('click', () => setPaused(!S.paused));
+window.addEventListener('keydown', ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target && /INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY/.test(ev.target.tagName))) return;
+  if (ev.key === ' ') { ev.preventDefault(); setPaused(!S.paused); }
+  else if (ev.key === 'r' || ev.key === 'R') replay();
+});
+new ResizeObserver(resize).observe(cv);
+
+// ------------------------------------------------------------------ loop
+let lastT = performance.now();
+function frame(t) {
+  const dt = Math.min(0.1, Math.max(0, (t - lastT) / 1000)); lastT = t;
+  const w = S.world;
+  if (!S.paused && w.status === 'run') {
+    S.acc += dt * S.simSpeed;
+    const h = S.c.dtSim, t0 = performance.now();
+    while (S.acc >= h && performance.now() - t0 < 24) {
+      w.step(S.planner, S.cfg); S.acc -= h;
+      if (w.event) {
+        const e = w.event; w.event = null;
+        if (e.type === 'goal') toast(`도착! (${w.reached}번째) · 다시 출발합니다`);
+        if (e.type === 'collision') { S.hits++; toast(`${W().hit} 그래도 계속 갑니다`, true); }
+      }
+      if (w.status !== 'run') break;
+    }
+    if (S.acc > 8 * h) S.acc = 0;
+  }
+  if (is3D()) PG3D.render(S, dt);
+  else {
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(S.view.dpr, 0, 0, S.view.dpr, 0, 0);
+    Rd.drawScene(ctx, S);
+  }
+  if (t - S.lastUi > 150) { S.lastUi = t; updateUi(); }
+  requestAnimationFrame(frame);
+}
+
+window.PG = { S };   // handle for debugging from the console
+S.has3d = !!(window.PG3D && window.PG3D.init && window.PG3D.init($('view3d'), C.CASES));
+buildLayers();
+setCase('unicycle'); setMethod('mm');
+for (let i = 0; i < 40; i++) S.world.step(S.planner, S.cfg);   // open with the robot already moving
+S.hits = 0;
+resize();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

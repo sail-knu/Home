@@ -15,7 +15,7 @@
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ui = {
     sc: null, defs: [], reciprocal: false, playing: false, finished: false, speed: 60, acc: 0,
-    tool: 'inspect', selected: null, cam: 'chase', sceneMode: 'auto',
+    tool: 'inspect', selected: null, cam: 'chase', sceneMode: 'chart',
     show: { circles: true, barriers: true, zones: true, fan: true, plan: true, nominal: true, trails: true, wakes: true, vectors: false, ring: false, labels: true, grid: true },
     horizon: 1200, randomN: 6, seed: 7, newSpeed: 3,
     pred: null, nom: null, predDirty: true, lastPred: 0, predCost: 0, pal: null,
@@ -246,8 +246,7 @@
   /* ---------- theme ---------- */
   function applyTheme() {
     ui.pal = TC.readPalette();
-    const night = ui.sceneMode === 'night' || (ui.sceneMode === 'auto' && ui.pal.dark);
-    world.setNight(night);
+    world.setScene(ui.sceneMode === 'auto' ? (ui.pal.dark ? 'night' : 'day') : ui.sceneMode);
     refreshPanels(true);
   }
 

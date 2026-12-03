@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>바다 위 교통 규칙 체험 · SAIL 랩 데이</title>
+<meta name="description" content="학부생 체험용 COLREGs TC-CBF 데모: 해상 교통 규칙에 따라 배가 오른쪽으로 피하는 과정을 안전 필터를 켜고 끄며 직접 비교해 봅니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="labday.css">
+<style>
+/* the COLREGs 3D scene (../colregs/js/scene.js): its canvas and ship tags */
+.view{position:relative;overflow:hidden;background:#0c1d33}
+.view canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.labels{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:3px 9px 3px 7px;border-radius:999px;background:rgba(5,16,25,.72);color:#eef4f8;font:500 13px/1.25 var(--sans);white-space:nowrap;border:1px solid rgba(255,255,255,.1);will-change:transform}
+.tag .dot{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.7)}
+.tag b{font-weight:600}
+.tag .sp{color:#a9bccb;font:12.5px var(--mono);font-variant-numeric:tabular-nums}
+.tag.own{background:rgba(228,92,0,.9);border-color:rgba(255,255,255,.35)}
+.tag.own .sp{color:#ffe3cf}
+.tag .enc{padding:1px 7px;border-radius:999px;font-size:12.5px;font-weight:500;background:rgba(255,255,255,.12)}
+.tag .enc.on{box-shadow:inset 0 0 0 1.5px #2fd47f}
+.glerr{position:absolute;inset:auto 12px 80px;z-index:6;padding:10px 14px;border-radius:12px;background:rgba(60,10,14,.92);border:1px solid rgba(239,68,68,.7)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="brand" href="../../index.html">SAIL<small>랩 데이 체험</small></a>
+    <nav class="demos" aria-label="체험 데모">
+      <a href="mmmpc.html">① 어느 쪽으로 피할까? <small>MMMPC</small></a>
+      <a href="colregs.html" aria-current="page">② 바다 위 교통 규칙 <small>COLREGs</small></a>
+    </nav>
+    <a class="full" href="../colregs/index.html" target="_blank" rel="noopener">연구용 전체 버전 ↗</a>
+  </header>
+
+  <main class="layout">
+    <section>
+      <div class="intro">
+        <h1>바다 위에도 교통 규칙이 있어요</h1>
+        <p>배끼리 마주치면 국제 해상 충돌 예방 규칙(<b>COLREGs</b>)에 따라 <b>피해야 할 배</b>와 <b>그대로 갈 배</b>가 정해지고, 피할 때는 <b>오른쪽(우현)</b>으로 돌아갑니다. 주황색 <b>내 배</b>에는 TC-CBF 안전 필터가 들어 있어서, 언제든 오른쪽으로 돌아 피할 수 있는 여유를 지켜 줍니다.</p>
+      </div>
+      <div class="scene">
+        <div class="view scene-h" id="view">
+          <div class="labels" id="labels" aria-hidden="true"></div>
+
+          <div class="hud hud-status" aria-live="polite">
+            <span class="pill" id="sPill" data-s="clear">항로를 따라가는 중</span>
+            <span class="sub">가장 가까운 배 <b id="sSep">—</b> · 지금까지 최소 <b id="sMin">—</b></span>
+            <span class="sub">경과 시간 <b id="sTime">0분</b> · 안전 구역 겹침 <b id="sBreach">0</b>회</span>
+          </div>
+          <div class="hud hud-view" role="group" aria-label="보는 방향">
+            <button type="button" data-cam="chase">따라가기</button>
+            <button type="button" data-cam="top">위에서</button>
+            <button type="button" data-cam="overview">전체</button>
+            <button type="button" data-cam="bridge">조타실</button>
+          </div>
+          <div class="hud tool-tip" id="toolTip" hidden></div>
+          <div class="hud hud-legend">
+            <span><i class="lg ring" style="border-color:var(--stbd)"></i>내 배의 오른쪽 선회원</span>
+            <span><i class="lg dash" style="border-color:#7cc0ea"></i>선회원이 들어가면 안 되는 영역</span>
+            <span><i class="lg" style="background:var(--sel)"></i>필터가 예측한 내 배의 항로</span>
+            <span><i class="lg dash" style="border-color:#c4ccd3"></i>필터가 없을 때의 항로</span>
+          </div>
+          <div class="toast" id="toast" hidden></div>
+          <div class="glerr" id="glError" hidden><b>이 브라우저에서는 3D 화면을 열 수 없습니다.</b> WebGL을 켜거나 다른 브라우저를 사용해 주세요.</div>
+        </div>
+        <div class="hud hud-play">
+          <button type="button" class="btn play" id="btnPlay">▶ 재생</button>
+          <button type="button" class="btn" id="btnReset">↺ 처음부터</button>
+          <button type="button" class="btn" id="btnRandom" hidden>새 교통 상황</button>
+          <div class="speeds" role="group" aria-label="속도"><span>속도</span>
+            <button type="button" data-speed="30">느리게</button>
+            <button type="button" data-speed="60">보통</button>
+            <button type="button" data-speed="120">빠르게</button>
+          </div>
+          <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h2><span class="num">1</span>상황 고르기</h2>
+        <div class="scen" id="scen" role="group" aria-label="상황"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">2</span>안전 필터 켜고 끄기</h2>
+        <div class="seg" role="group" aria-label="안전 필터">
+          <button type="button" data-filter="on">켜기<small>TC-CBF 안전 필터</small></button>
+          <button type="button" data-filter="off" class="off">끄기<small>항로만 따라가기</small></button>
+        </div>
+        <p class="note" id="filterNote"></p>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">3</span>직접 바꿔 보기</h2>
+        <div class="seg" role="group" aria-label="도구">
+          <button type="button" data-tool="inspect">둘러보기</button>
+          <button type="button" data-tool="add">배 추가</button>
+          <button type="button" data-tool="remove">배 삭제</button>
+        </div>
+        <p class="note tool-note" id="toolNote"></p>
+        <div class="chips" id="toggles" aria-label="화면 표시"></div>
+      </section>
+
+      <section class="card mission">
+        <h2>도전 과제</h2>
+        <ol>
+          <li><b>정면 마주침</b>에서 안전 필터를 <b>끄고</b> 재생해 보세요. 두 배는 어떻게 되나요?</li>
+          <li>필터를 다시 <b>켜고</b> 처음부터 보세요. 내 배는 어느 쪽으로 돌았나요?</li>
+          <li><b>왼쪽에서 오는 배</b>를 고르세요. 이번에는 누가 피하나요?</li>
+          <li><b>빈 바다</b>에서 <b>배 추가</b>로 직접 위험한 상황을 만들어 보세요.</li>
+          <li><b>조타실</b> 시점으로 바꿔 선장의 눈으로 보세요.</li>
+        </ol>
+      </section>
+
+      <details class="card how">
+        <summary>어떻게 동작하나요?</summary>
+        <p><b>누가 피할까? 바다의 교통 규칙</b></p>
+        <table>
+          <thead><tr><th>상황</th><th>누가 피하나요?</th></tr></thead>
+          <tbody>
+            <tr><td>정면으로 마주침</td><td>둘 다 오른쪽으로</td></tr>
+            <tr><td>상대 배가 내 오른쪽에서 옴</td><td>내가 피함</td></tr>
+            <tr><td>상대 배가 내 왼쪽에서 옴</td><td>상대가 피하고, 나는 그대로</td></tr>
+            <tr><td>내가 앞지름</td><td>앞지르는 내가 피함</td></tr>
+          </tbody>
+        </table>
+        <svg viewBox="0 0 320 150" role="img" aria-label="내 배와 오른쪽 선회원, 상대 배 주위의 금지 영역">
+          <circle cx="80" cy="95" r="38" fill="none" stroke="#2fd47f" stroke-width="2.6"/>
+          <circle cx="80" cy="95" r="3" fill="#2fd47f"/>
+          <path d="M60 52 L92 52 L102 57 L92 62 L60 62 Z" fill="#e45c00"/>
+          <line x1="80" y1="57" x2="80" y2="95" stroke="#2fd47f" stroke-width="1.4" stroke-dasharray="3 3"/>
+          <circle cx="240" cy="80" r="56" fill="rgba(124,192,234,.08)" stroke="#7cc0ea" stroke-width="1.6" stroke-dasharray="6 4"/>
+          <path d="M258 75 L232 75 L222 80 L232 85 L258 85 Z" fill="#4b8bbf"/>
+          <text x="40" y="146" fill="#86efac" font-size="12">오른쪽 선회원</text>
+          <text x="196" y="146" fill="#9fb0c6" font-size="12">들어가면 안 되는 영역</text>
+          <text x="56" y="42" fill="#ffb066" font-size="12">내 배</text>
+        </svg>
+        <p><b>오른쪽 선회원</b>은 내 배가 오른쪽으로 최대한 꺾었을 때 그리는 원입니다. 이 원이 피해야 할 배 주위의 영역에 들어가지 않으면, 내 배는 <b>언제든 오른쪽으로 돌아서 피할 수 있습니다</b>.</p>
+        <p><b>안전 필터</b>는 항로를 따라가려는 명령을 매 순간 검사해서, 원이 영역에 들어갈 것 같으면 <b>필요한 만큼만</b> 키(방향)와 속도를 고칩니다. 이 필터를 TC-CBF(선회원 기반 제어장벽함수)라고 부릅니다.</p>
+      </details>
+
+      <p class="paper">관련 논문 · <b>Efficient COLREGs-Compliant Collision Avoidance using Turning Circle-based Control Barrier Function</b>, Changyu Lee, Jinwook Park, Jinwhan Kim · Mechatronics 2026 (IFAC World Congress 2026)</p>
+    </aside>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/Line2.js"></script>
+<!-- simulation and 3D scene are shared with the research page; only this UI is lab-day specific -->
+<script src="../colregs/js/core.js"></script>
+<script src="../colregs/js/scene.js"></script>
+<script>
+/* Lab-day UI for the COLREGs TC-CBF playground: scenario, filter on/off, add ships; no tuning. */
+(function () {
+'use strict';
+const TC = window.TC;
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const m0 = v => (isFinite(v) ? Math.round(v).toLocaleString('ko-KR') : '—');
+const dist = v => (!isFinite(v) ? '—' : v >= 1000 ? (v / 1000).toFixed(1) + ' km' : m0(v) + ' m');
+const mins = t => (t < 60 ? `${m0(t)}초` : `${Math.floor(t / 60)}분`);
+const colorFor = i => (i < TC.PAPER_COLORS.length ? TC.PAPER_COLORS[i] : TC.EXTRA_COLORS[(i - TC.PAPER_COLORS.length) % TC.EXTRA_COLORS.length]);
+
+// Korean encounter labels on the ship tags (the rules in TC.ENC are unchanged)
+const KO = { none: ['위험 없음', ''], ho: ['정면', '피함'], ot: ['앞지름', '피함'], gw: ['횡단', '피함'], so: ['횡단', '그대로'], on: ['앞지름 당함', '그대로'] };
+TC.ENC.forEach(E => { const k = KO[E.key]; if (k) { E.label = k[0]; E.role = k[1]; } });
+
+const SCEN = [
+  ['head-on', '정면 마주침', '둘 다 오른쪽으로 (규칙 14)'],
+  ['crossing', '오른쪽에서 오는 배', '내가 피해요 (규칙 15)'],
+  ['stand-on', '왼쪽에서 오는 배', '상대가 피해요 (규칙 17)'],
+  ['overtaking', '앞지르기', '앞지르는 배가 피해요 (규칙 13)'],
+  ['paper', '복잡한 바다', '배 7척 · 논문 시나리오'],
+  ['random', '무작위 교통', '매번 새로운 상황'],
+  ['sandbox', '빈 바다', '배를 직접 놓아 보세요'],
+];
+const TOGGLES = [['circles', '선회원', ['circles', 'barriers']], ['plan', '예측 항로', ['plan']], ['nominal', '필터 없을 때 항로', ['nominal']], ['fan', '돌 수 있는 방향', ['fan']]];
+
+const P = TC.defaults();
+const sim = new TC.Sim(P);
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ui = {
+  sc: null, defs: [], playing: false, finished: false, speed: 60, acc: 0, tool: 'inspect', selected: null, cam: 'chase',
+  show: { circles: true, barriers: true, zones: true, fan: false, plan: true, nominal: true, trails: true, wakes: true, vectors: false, ring: false, labels: true, grid: true },
+  horizon: 1200, randomN: 6, seed: 7, newSpeed: 3,
+  pred: null, nom: null, predDirty: true, lastPred: 0, predCost: 0, tTrail: 0, tStatus: 0,
+};
+let world;
+
+/* ---------- controls ---------- */
+function build() {
+  $('#scen').innerHTML = SCEN.map(([k, t, d]) => `<button type="button" data-sc="${k}">${t}<small>${d}</small></button>`).join('');
+  $('#toggles').innerHTML = TOGGLES.map(([k, t]) => `<button type="button" class="chip${ui.show[k] ? ' on' : ''}" data-tg="${k}" aria-pressed="${ui.show[k]}"><i></i>${t}</button>`).join('');
+  $('#scen').addEventListener('click', e => { const b = e.target.closest('[data-sc]'); if (b) loadScenario(b.dataset.sc); });
+  $('#toggles').addEventListener('click', e => {
+    const b = e.target.closest('[data-tg]'); if (!b) return;
+    const t = TOGGLES.find(x => x[0] === b.dataset.tg), on = !ui.show[t[0]];
+    t[2].forEach(k => { ui.show[k] = on; });
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    world.show = ui.show; ui.predDirty = true;
+  });
+  $$('[data-filter]').forEach(b => b.addEventListener('click', () => setFilter(b.dataset.filter === 'on')));
+  $$('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+  $$('[data-cam]').forEach(b => b.addEventListener('click', () => setCam(b.dataset.cam)));
+  $$('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
+  $('#btnPlay').addEventListener('click', togglePlay);
+  $('#btnReset').addEventListener('click', () => { loadScenario(ui.sc.key, true); setPlaying(true); });
+  $('#btnRandom').addEventListener('click', () => { ui.seed = (ui.seed * 48271) % 2147483647; loadScenario('random'); setPlaying(true); });
+}
+function setFilter(on) {
+  P.filter = on;
+  $$('[data-filter]').forEach(b => b.classList.toggle('active', (b.dataset.filter === 'on') === on));
+  $('#filterNote').innerHTML = on
+    ? '내 배의 <b>오른쪽 선회원</b>(초록 원)이 피해야 할 배 주위 영역에 들어가지 않도록, 필요한 만큼만 방향과 속도를 고칩니다.'
+    : '정해진 항로만 따라갑니다. <b>다른 배가 있어도 피하지 않아요.</b> 회색 점선이 이때의 항로입니다.';
+  paramsChanged();
+}
+function setSpeed(v) { ui.speed = v; $$('[data-speed]').forEach(b => b.classList.toggle('active', +b.dataset.speed === v)); }
+function setCam(mode) { ui.cam = mode; $$('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === mode)); world.setView(mode, false); }
+function setTool(tool) {
+  ui.tool = tool;
+  $$('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+  const txt = tool === 'add' ? '바다를 클릭하면 내 배를 향해 오는 배가 생깁니다. 끌었다 놓으면 가는 방향을 정할 수 있어요.'
+    : tool === 'remove' ? '없앨 배를 클릭하세요. 내 배는 지울 수 없어요.' : '';
+  $('#toolTip').textContent = txt; $('#toolTip').hidden = !txt;
+  $('#toolNote').textContent = txt || '화면을 끌면 돌려 볼 수 있고, 휠로 확대할 수 있어요.';
+  world.renderer.domElement.style.cursor = tool === 'add' ? 'crosshair' : '';
+}
+function paramsChanged() { sim.updateControls(); ui.predDirty = true; ui.lastPred = 0; }
+
+/* ---------- scenarios and ships ---------- */
+function syncShips() {
+  world.syncShips(sim);
+  $$('#labels .tag.own b').forEach(b => { if (b.textContent !== '내 배') b.textContent = '내 배'; });
+}
+function loadScenario(key, keep) {
+  const sc = TC.SCENARIOS.find(s => s.key === key) || TC.SCENARIOS[0];
+  const changed = !ui.sc || ui.sc.key !== sc.key;
+  ui.sc = sc;
+  if (!keep) {
+    const ships = sc.random ? sc.ships(ui.randomN, ui.seed) : sc.ships();
+    ui.defs = ships.map((d, i) => ({ ...d, uid: i + 1, color: colorFor(i) }));
+  }
+  sim.load(ui.defs.map(d => ({ ...d, wp: [d.wp[0].slice(), d.wp[1].slice()] })), { tf: sc.tf, reciprocal: sc.reciprocal });
+  syncShips();
+  world.setHome(sc.view);
+  if (changed) world.setView(ui.cam, !ui.booted);
+  ui.acc = 0; ui.finished = false; ui.pred = ui.nom = null; ui.predDirty = true; ui.lastPred = 0;
+  $$('[data-sc]').forEach(b => b.classList.toggle('active', b.dataset.sc === sc.key));
+  $('#btnRandom').hidden = !sc.random;
+  $('#toast').hidden = true;
+  world.updateTrails(sim);
+  paramsChanged();
+  drawStatus();
+}
+function addShip(p0, hdg) {
+  const uid = Math.max(0, ...ui.defs.map(d => d.uid)) + 1;
+  const nT = ui.defs.filter(d => !d.own).length + 1;
+  const def = { name: `배 ${nT}`, short: `배${nT}`, uid, color: colorFor(uid - 1), vd: ui.newSpeed,
+    wp: [[p0.x, p0.y], [p0.x + 40000 * Math.cos(hdg), p0.y + 40000 * Math.sin(hdg)]], spawnT: sim.t };
+  ui.defs.push(def);
+  sim.spawn({ ...def, wp: [def.wp[0].slice(), def.wp[1].slice()] });
+  sim.updateControls(); syncShips(); world.updateTrails(sim);
+  ui.predDirty = true; ui.lastPred = 0; ui.finished = false;
+}
+function removeShip(id) {
+  const s = sim.ships.find(x => x.id === id);
+  if (!s || s.own) return;
+  sim.remove(id);
+  ui.defs = ui.defs.filter(d => d.uid !== id);
+  sim.updateControls(); syncShips();
+  ui.predDirty = true; ui.lastPred = 0;
+}
+
+/* ---------- playback ---------- */
+function setPlaying(on) {
+  ui.playing = on && !ui.finished;
+  const b = $('#btnPlay');
+  b.textContent = ui.playing ? '❚❚ 일시정지' : '▶ 재생';
+  b.classList.toggle('paused', !ui.playing);
+}
+function togglePlay() {
+  if (ui.finished) { loadScenario(ui.sc.key, true); setPlaying(true); return; }
+  setPlaying(!ui.playing);
+}
+function finish() {
+  ui.finished = true; setPlaying(false);
+  const st = sim.stats, t = $('#toast');
+  const verdict = st.breaches ? `<b style="color:#fca5a5">안전 구역이 ${st.breaches}번 겹쳤어요</b>` : '<b style="color:#86efac">한 번도 겹치지 않았어요</b>';
+  t.className = 'toast done';
+  t.innerHTML = `<span><b>끝!</b> 가장 가까이 간 거리 ${dist(st.minSep)} · ${verdict}</span><button type="button" class="btn small" id="btnReplay">다시 보기</button>`;
+  t.hidden = false;
+  $('#btnReplay').addEventListener('click', () => { loadScenario(ui.sc.key, true); setPlaying(true); });
+}
+
+/* ---------- status ---------- */
+function drawStatus() {
+  const o = sim.own, st = sim.stats;
+  $('#sTime').textContent = mins(sim.t);
+  $('#prog').style.width = isFinite(sim.tf) ? `${Math.min(100, (100 * sim.t) / sim.tf)}%` : '0%';
+  $('#sBreach').textContent = st.breaches;
+  if (!o) return;
+  $('#sSep').textContent = dist(sim.log.sep[sim.log.sep.length - 1]);
+  $('#sMin').textContent = dist(st.minSep);
+  const c = o.ctl, nAct = c ? c.enc.filter(e => e.active).length : 0;
+  let s, txt;
+  if (st.inBreach) { s = 'bad'; txt = '안전 구역이 겹쳤어요!'; }
+  else if (!P.filter) { s = 'off'; txt = '필터 꺼짐 · 항로만 따라가는 중'; }
+  else if (c && c.slack > 1e-6) { s = 'warn'; txt = '최대한 피하는 중'; }
+  else if (c && c.actCbf > 0) { s = 'on'; txt = '오른쪽으로 피하는 중'; }
+  else if (nAct > 0) { s = 'watch'; txt = `피해야 할 배 ${nAct}척을 지켜보는 중`; }
+  else { s = 'clear'; txt = '항로를 따라가는 중'; }
+  const pill = $('#sPill');
+  if (pill.dataset.s !== s) pill.dataset.s = s;
+  if (pill.textContent !== txt) pill.textContent = txt;
+}
+
+/* ---------- picking ---------- */
+function pickShip(p) {
+  let best = null, bd = 520;
+  for (const s of sim.ships) { const d = Math.hypot(s.state[0] - p.x, s.state[1] - p.y); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+function bindPointer() {
+  const cv = world.renderer.domElement, view = $('#view');
+  let down = null, drag = null;
+  view.addEventListener('pointerdown', e => {
+    if (e.target !== cv) return;
+    down = { x: e.clientX, y: e.clientY };
+    if (ui.tool === 'add' && e.button === 0) {
+      const p = world.pickWater(e.clientX, e.clientY);
+      if (p) { drag = { p0: p, p1: p }; world.controls.enabled = false; world.setGhost(p, p, P.rSafe); }
+    }
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (drag) { const p = world.pickWater(e.clientX, e.clientY); if (p) { drag.p1 = p; world.setGhost(drag.p0, p, P.rSafe); } return; }
+    if (e.target === cv && ui.tool === 'remove' && !e.buttons) {
+      const p = world.pickWater(e.clientX, e.clientY), s = p && pickShip(p);
+      cv.style.cursor = s && !s.own ? 'pointer' : '';
+    }
+  });
+  window.addEventListener('pointerup', e => {
+    if (drag) {
+      const { p0, p1 } = drag; drag = null; down = null;
+      world.setGhost(null); world.controls.enabled = ui.cam !== 'bridge';
+      const dx = p1.x - p0.x, dy = p1.y - p0.y;
+      let hdg;
+      if (Math.hypot(dx, dy) < 200) { const o = sim.own; hdg = o ? Math.atan2(o.state[1] - p0.y, o.state[0] - p0.x) : Math.PI; }
+      else hdg = Math.atan2(dy, dx);
+      addShip(p0, hdg);
+      return;
+    }
+    if (!down || e.target !== cv) { down = null; return; }
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
+    if (moved > 6 || ui.tool !== 'remove') return;
+    const p = world.pickWater(e.clientX, e.clientY), s = p && pickShip(p);
+    if (s && !s.own) removeShip(s.id);
+  });
+}
+
+/* ---------- prediction and loop ---------- */
+function computePred() {
+  const t0 = performance.now(), own = sim.own, dtR = ui.horizon > 1500 ? 3 : 2;
+  ui.pred = own ? TC.rollout(sim, ui.horizon, dtR, P.filter) : null;
+  ui.nom = own && ui.show.nominal && P.filter ? TC.rollout(sim, ui.horizon, dtR, false) : null;
+  world.setPrediction(ui.pred, ui.nom, sim);
+  ui.predCost = performance.now() - t0;
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  let stepped = 0;
+  if (ui.playing && !ui.finished) {
+    ui.acc += dt * ui.speed;
+    while (ui.acc >= P.dt && stepped < 900) {
+      sim.step(); ui.acc -= P.dt; stepped++;
+      if (sim.t >= sim.tf) { finish(); break; }
+    }
+    if (stepped >= 900) ui.acc = 0;
+    if (stepped) { syncShips(); ui.predDirty = true; }
+  }
+  const interval = ui.playing ? Math.min(250, Math.max(16, ui.predCost * 5)) : 0;
+  if (ui.predDirty && now - ui.lastPred >= interval) { computePred(); ui.lastPred = now; ui.predDirty = false; }
+  world.setFan(ui.show.fan ? TC.fan(sim.own, P, 35, 900) : null);
+  if (now - ui.tTrail > 200) { world.updateTrails(sim); ui.tTrail = now; }
+  world.show = ui.show;
+  world.update(sim, ui.playing ? Math.min(1, ui.acc / P.dt) : 1, dt, ui);
+  if (now - ui.tStatus > 120) { drawStatus(); ui.tStatus = now; }
+  requestAnimationFrame(frame);
+}
+
+function boot() {
+  try { world = new TC.World($('#view'), $('#labels')); }
+  catch (err) { $('#glError').hidden = false; console.error(err); return; }
+  world.show = ui.show;
+  if (world.setScene) world.setScene('chart');
+  build();
+  bindPointer();
+  setSpeed(ui.speed); setFilter(true); setTool('inspect');
+  $$('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === ui.cam));
+  loadScenario('head-on');
+  ui.booted = true;
+  new ResizeObserver(() => world.resize()).observe($('#view'));
+  window.addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea, select, button, summary')) return;
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'r' || e.key === 'R') { loadScenario(ui.sc.key, true); setPlaying(true); }
+  });
+  setPlaying(!reduceMotion);
+  window.LD = { sim, ui, world, P };   // handle for debugging from the console
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+</body>
+</html>

@@ -191,14 +191,34 @@
       gl_FragColor = vec4(mix(vec3(0.93,0.97,1.0), vec3(0.55,0.68,0.8), uNight), a);
     }`;
 
+  /* Scene palettes. gridA scales the chart grid, stars the star field, lights the Rule 21
+     navigation lights (0 day, 1 full night), wake the wake tint toward its night colour. */
   const DAY = {
     top: 0x4f8fc9, hor: 0xd8e8f1, sun: 0xfff1d2, deep: 0x0c4a6d, shallow: 0x1d86a6, refl: 0xb6d6ec,
     horizon: 0xd0e2ed, grid: 0xffffff, hemiSky: 0xe3eef7, hemiGnd: 0x30505e, hemiI: 0.9, keyI: 0.85, key: 0xfff3e2, spec: 1.0, sunSize: 0.0016,
+    gridA: 1, stars: 0, lights: 0, wake: 0,
+  };
+  // moonlit navy sea of the MMMPC playground: deep blue water, slate grid, dark horizon, lit navigation lights
+  const CHART = {
+    top: 0x050c18, hor: 0x14263f, sun: 0xd6e2f5, deep: 0x071f40, shallow: 0x154a85, refl: 0x1d3e66,
+    horizon: 0x0f1e33, grid: 0x94a3b8, hemiSky: 0xbcd2f5, hemiGnd: 0x061220, hemiI: 0.9, keyI: 1.0, key: 0xdfe9ff, spec: 0.35, sunSize: 0.0007,
+    gridA: 0.6, stars: 0.35, lights: 0.75, wake: 0.45,
   };
   const NIGHT = {
     top: 0x01050b, hor: 0x0b1828, sun: 0xb8c8de, deep: 0x01070d, shallow: 0x04182a, refl: 0x0d1f33,
     horizon: 0x0a1625, grid: 0x7ea7d1, hemiSky: 0x4b6286, hemiGnd: 0x02060b, hemiI: 0.32, keyI: 0.28, key: 0x9fb4d6, spec: 0.45, sunSize: 0.0009,
+    gridA: 1, stars: 0.9, lights: 1, wake: 1,
   };
+  const PALETTES = { day: DAY, chart: CHART, night: NIGHT };
+  const PAL_COLORS = ['top', 'hor', 'sun', 'deep', 'shallow', 'refl', 'horizon', 'grid', 'hemiSky', 'hemiGnd', 'key'];
+  function mixPalette(a, b, t) {
+    const out = {};
+    for (const k in b) {
+      if (PAL_COLORS.includes(k)) out[k] = new THREE.Color(a[k]).lerp(new THREE.Color(b[k]), t);
+      else out[k] = lerp(a[k], b[k], t);
+    }
+    return out;
+  }
 
   /* ---------- ship model ---------- */
   const CONTAINER_COLORS = ['#b4473f', '#2f5f8d', '#d8d3c6', '#5b6c76', '#3f7d55', '#c98a32', '#7b3e63', '#8d949a', '#1f5263', '#a6603a', '#e0e3e6', '#41566e'];
@@ -303,7 +323,8 @@
       this.lineMats = [];
       this.vis = new Map();
       this.show = {};
-      this.night = 0; this.nightTarget = 0;
+      this.pal = mixPalette(CHART, CHART, 1); this.palFrom = this.pal; this.palTo = CHART; this.palT = 1;
+      this.lightsF = CHART.lights;
       this.time = 0;
       this.glowTex = glowTexture();
 
@@ -447,7 +468,7 @@
       let v = this.vis.get(s.id);
       if (v) return v;
       const m = buildShip(this, new THREE.Color(s.color), s.id * 7 + 3);
-      m.lights.forEach((l) => { l.material.opacity = 0.12 + 0.88 * this.night; l.scale.setScalar(0.012 + 0.012 * this.night); });
+      m.lights.forEach((l) => { l.material.opacity = 0.12 + 0.88 * this.lightsF; l.scale.setScalar(0.012 + 0.012 * this.lightsF); });
       this.scene.add(m.group);
       const zone = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.13, depthWrite: false }));
       zone.rotation.x = -Math.PI / 2; zone.renderOrder = 1; this.scene.add(zone);
@@ -503,21 +524,27 @@
       for (const m of this.lineMats) m.resolution.set(w, h);
     }
 
-    setNight(on) { this.nightTarget = on ? 1 : 0; }
-    applyNight(f) {
-      const c = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), f);
-      const D = DAY, N = NIGHT;
-      this.skyU.uTop.value.copy(c(D.top, N.top)); this.skyU.uHor.value.copy(c(D.hor, N.hor));
-      this.skyU.uSunCol.value.copy(c(D.sun, N.sun)); this.skyU.uSunSize.value = lerp(D.sunSize, N.sunSize, f);
+    /* scene palette: 'chart' (default), 'day' or 'night'; changes blend over about 0.7 s */
+    setScene(key) {
+      const to = PALETTES[key] || CHART;
+      if (to === this.palTo) return;
+      this.palFrom = this.pal; this.palTo = to; this.palT = 0;
+    }
+    setNight(on) { this.setScene(on ? 'night' : 'day'); }
+    applyPalette(p) {
+      this.pal = p;
+      this.skyU.uTop.value.copy(p.top); this.skyU.uHor.value.copy(p.hor);
+      this.skyU.uSunCol.value.copy(p.sun); this.skyU.uSunSize.value = p.sunSize;
       const o = this.oceanU;
-      o.uDeep.value.copy(c(D.deep, N.deep)); o.uShallow.value.copy(c(D.shallow, N.shallow)); o.uRefl.value.copy(c(D.refl, N.refl));
-      o.uHorizon.value.copy(c(D.horizon, N.horizon)); o.uSun.value.copy(c(D.sun, N.sun)); o.uSpec.value = lerp(D.spec, N.spec, f);
-      o.uGridCol.value.copy(c(D.grid, N.grid));
-      this.scene.fog.color.copy(c(D.horizon, N.horizon));
-      this.hemi.color.copy(c(D.hemiSky, N.hemiSky)); this.hemi.groundColor.copy(c(D.hemiGnd, N.hemiGnd)); this.hemi.intensity = lerp(D.hemiI, N.hemiI, f);
-      this.key.color.copy(c(D.key, N.key)); this.key.intensity = lerp(D.keyI, N.keyI, f);
-      this.stars.material.opacity = f * 0.9;
-      this.wakeU.uNight.value = f;
+      o.uDeep.value.copy(p.deep); o.uShallow.value.copy(p.shallow); o.uRefl.value.copy(p.refl);
+      o.uHorizon.value.copy(p.horizon); o.uSun.value.copy(p.sun); o.uSpec.value = p.spec;
+      o.uGridCol.value.copy(p.grid);
+      this.scene.fog.color.copy(p.horizon);
+      this.hemi.color.copy(p.hemiSky); this.hemi.groundColor.copy(p.hemiGnd); this.hemi.intensity = p.hemiI;
+      this.key.color.copy(p.key); this.key.intensity = p.keyI;
+      this.stars.material.opacity = p.stars;
+      this.wakeU.uNight.value = p.wake;
+      const f = (this.lightsF = p.lights);
       for (const v of this.vis.values()) v.lights.forEach((l) => { l.material.opacity = 0.12 + 0.88 * f; l.scale.setScalar(0.012 + 0.012 * f); });
     }
 
@@ -650,10 +677,14 @@
 
     update(sim, alpha, dt, ui) {
       this.time += dt;
-      const nf = this.night + (this.nightTarget - this.night) * Math.min(1, dt * 3);
-      if (Math.abs(nf - this.night) > 1e-4 || this._nightInit !== true) { this.night = nf; this.applyNight(nf); this._nightInit = true; }
+      if (this.palT < 1 || this._palInit !== true) {
+        this.palT = Math.min(1, this.palT + dt * 1.4);
+        const e = this.palT * this.palT * (3 - 2 * this.palT);
+        this.applyPalette(mixPalette(this.palFrom, this.palTo, e));
+        this._palInit = true;
+      }
       this.oceanU.uTime.value = this.time; this.wakeU.uTime.value = this.time;
-      this.oceanU.uGrid.value = this.show.grid ? 1 : 0;
+      this.oceanU.uGrid.value = this.show.grid ? this.pal.gridA : 0;
       const P = sim.P, sh = this.show;
       const own = sim.own;
       const pose = new Map();

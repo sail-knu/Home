@@ -330,14 +330,11 @@
                     <div class="playground-feature-body">
                         <span class="playground-tag" data-i18n="pg_tag">논문 연계 인터랙티브 시뮬레이터</span>
                         <h3>MMMPC Playground</h3>
-                        <p data-i18n="pg_desc">가이드 경로 없이 장애물별 통과 방향을 탐색하는 멀티모달 MPC입니다. 통과 방향은 선회원 기반 제어장벽함수(TC-CBF)의 제약으로 직접 표현됩니다.</p>
-                        <div class="playground-eq" aria-label="TC-CBF">h<sub>σ</sub>(<i>x</i>) = ‖<i>p</i><sub>σ</sub> − <i>o</i>‖ − (<i>r</i><sub>o</sub> + <i>R</i><sub>s</sub> + <i>R</i>),&nbsp; σ ∈ {−1, +1}</div>
-                        <ul>
-                            <li data-i18n="pg_f1"><b>TC-CBF</b>: σ쪽 선회원 중심 <i>p</i><sub>σ</sub>에서 안전 거리를 측정하며, h<sub>σ</sub> ≥ 0이면 σ 방향 최대 선회가 충돌 없이 가능</li>
-                            <li data-i18n="pg_f2"><b>모드 열거</b>: M개 장애물의 통과 방향 σ ∈ {−1, +1}<sup>M</sup>으로 K = 2<sup>M</sup>개 OCP를 풀고 최소 비용 모드 선택 (히스테리시스 η)</li>
-                            <li data-i18n="pg_f3"><b>비교</b>: ED-CBF · 단일 모드 TC-CBF, 로봇–보행자 · 선박(Nomoto) 모델</li>
-                        </ul>
-                        <p class="playground-note" data-i18n="pg_note">논문: acados(SQP-RTI, HPIPM) 일괄 계산 · 이 페이지: warm-start Gauss–Newton iLQR</p>
+                        <div class="playground-paper">
+                            <p class="pub-title">Multimodal Trajectory Planning for Surface Vehicles using Turning Circle-based Control Barrier Function</p>
+                            <p class="pub-authors"><strong>Changyu Lee*</strong></p>
+                            <p class="pub-venue"><span class="pub-status revision">Under Revision.</span></p>
+                        </div>
                         <span class="btn btn-primary lecture-sim-btn playground-open" data-i18n="pg_open">플레이그라운드 열기</span>
                     </div>
                 </a>
@@ -348,14 +345,11 @@
                     <div class="playground-feature-body">
                         <span class="playground-tag" data-i18n="pg_tag">논문 연계 인터랙티브 시뮬레이터</span>
                         <h3>TC-CBF Playground</h3>
-                        <p data-i18n="pg2_desc">비홀로노믹 차량을 위한 선회원 기반 제어장벽함수(TC-CBF)와 MPC를 브라우저에서 10&nbsp;Hz로 실시간 계산합니다. 같은 항로에서 유클리드 거리 기반 CBF(ED-CBF)와 나란히 주행하며 비교합니다.</p>
-                        <div class="playground-eq" aria-label="TC-CBF">h<sub>t</sub> = max(h<sub>tr</sub>, h<sub>tl</sub>),&nbsp; h<sub>tr</sub> = <i>d</i><sub>r</sub> − (<i>o</i><sub>r</sub> + <i>R</i><sub>s</sub> + <i>R</i>),&nbsp; <i>R</i> = <i>u</i> / <i>r</i><sub>max</sub></div>
-                        <ul>
-                            <li data-i18n="pg2_f1"><b>TC-CBF</b>: 현재 속도·선수각으로 정해지는 좌·우 선회원 중 하나가 항상 장애물과 겹치지 않도록 유지하여 회피 선회 여지를 남김</li>
-                            <li data-i18n="pg2_f2"><b>비교</b>: MPC-TCCBF · MPC-EDCBF · MPC-DC가 같은 항로를 동시에 주행하며 도착 시간·속도 오차·횡방향 오차·최소 이격 거리를 실시간 집계</li>
-                            <li data-i18n="pg2_f3"><b>모델·시나리오</b>: Heron ASV(Fossen 3자유도, 식별 계수) · Unicycle UGV, 정적 · 정면 조우 · 추월 · 교통 · 무작위 장애물</li>
-                        </ul>
-                        <p class="playground-note" data-i18n="pg2_note">논문: acados · 이 페이지: single-shooting Gauss–Newton NMPC(LM 감쇠), 수치가 아닌 경향을 재현</p>
+                        <div class="playground-paper">
+                            <p class="pub-title">Turning Circle-based Control Barrier Function for Efficient Collision Avoidance of Nonholonomic Vehicles</p>
+                            <p class="pub-authors"><strong>Changyu Lee</strong>, Kiyong Park, Jinwhan Kim*</p>
+                            <p class="pub-venue">Accepted, <em>IEEE Transactions on Control Systems Technology</em> <span class="jcr-pill">TCST</span>, 2026.</p>
+                        </div>
                         <span class="btn btn-primary lecture-sim-btn playground-open" data-i18n="pg_open">플레이그라운드 열기</span>
                     </div>
                 </a>
@@ -366,14 +360,11 @@
                     <div class="playground-feature-body">
                         <span class="playground-tag" data-i18n="pg_tag">논문 연계 인터랙티브 시뮬레이터</span>
                         <h3>COLREGs TC-CBF Playground</h3>
-                        <p data-i18n="pg3_desc">선회원 기반 제어장벽함수(TC-CBF)를 안전 필터로 사용하는 COLREGs 준수 다선박 충돌회피입니다. 매 시점 LOS-PD 명령을 3변수 QP로 보정하며, 같은 필터를 통신 없는 분산 다중 로봇 회피에도 적용합니다.</p>
-                        <div class="playground-eq" aria-label="TC-CBF">h = ‖<i>c</i> − <i>p</i><sub>t</sub>‖² − (2<i>r</i><sub>s</sub> + <i>R</i>)²,&nbsp; <i>R</i> = <i>k u</i> / <i>r</i><sub>max</sub></div>
-                        <ul>
-                            <li data-i18n="pg3_f1"><b>안전 필터</b>: ḣ<sub>i</sub> + γh<sub>i</sub> ≥ −s를 제약으로 하는 QP가 LOS-PD 입력(a, r)을 최소한으로 수정하여 우현 선회원이 피항 대상 선박과 겹치지 않도록 유지 (상대 차수 1)</li>
-                            <li data-i18n="pg3_f2"><b>COLREGs 측면 선택</b>: 정면(14)·추월(13)·우현 횡단(15)에서는 피항선으로서 우현 선회원 장벽을 추가하고, 좌현 횡단(17)·피추월(13)에서는 유지선으로 장벽 없음</li>
-                            <li data-i18n="pg3_f3"><b>시나리오</b>: 논문 7척 교통 · 정면 · 횡단(피항/유지) · 추월 · 무작위 교통, Robots 모드의 원형 위치 교환 · 교차 흐름 · 교차로 등 분산 다중 로봇 회피</li>
-                        </ul>
-                        <p class="playground-note" data-i18n="pg3_note">논문 MATLAB 코드를 같은 이득·임계값으로 이식 · OSQP 대신 정확한 active-set QP 해법 사용</p>
+                        <div class="playground-paper">
+                            <p class="pub-title">Efficient COLREGs-Compliant Collision Avoidance using Turning Circle-based Control Barrier Function</p>
+                            <p class="pub-authors"><strong>Changyu Lee</strong>, Jinwook Park, Jinwhan Kim*</p>
+                            <p class="pub-venue">Accepted, <em>Mechatronics</em> <span class="jcr-pill">MECH</span>, 2026. (IFAC World Congress <span class="jcr-pill">IFAC WC</span> 2026)</p>
+                        </div>
                         <span class="btn btn-primary lecture-sim-btn playground-open" data-i18n="pg_open">플레이그라운드 열기</span>
                     </div>
                 </a>
@@ -569,6 +560,29 @@
             </div>
             <div class="lecture-card-actions">
                 <a href="html_presentation/sail-research.html" class="btn btn-primary lecture-sim-btn" target="_blank" rel="noopener" data-i18n="research_slides_open">연구소개 슬라이드 보기</a>
+            </div>
+            <div class="playground-strip">
+                <a class="playground-tile" href="playground/mmmpc.html" target="_blank" rel="noopener">
+                    <div class="playground-tile-media">
+                        <video src="images/research/cards/playground-demo.mp4" poster="images/research/cards/playground-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
+                        <span class="playground-tile-label">MMMPC Playground</span>
+                    </div>
+                    <p class="playground-tile-title">Multimodal Trajectory Planning for Surface Vehicles using Turning Circle-based Control Barrier Function</p>
+                </a>
+                <a class="playground-tile" href="playground/tccbf.html" target="_blank" rel="noopener">
+                    <div class="playground-tile-media">
+                        <video src="images/research/cards/tccbf-playground-demo.mp4" poster="images/research/cards/tccbf-playground-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
+                        <span class="playground-tile-label">TC-CBF Playground</span>
+                    </div>
+                    <p class="playground-tile-title">Turning Circle-based Control Barrier Function for Efficient Collision Avoidance of Nonholonomic Vehicles</p>
+                </a>
+                <a class="playground-tile" href="playground/colregs/index.html" target="_blank" rel="noopener">
+                    <div class="playground-tile-media">
+                        <video src="images/research/cards/colregs-playground-demo.mp4" poster="images/research/cards/colregs-playground-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
+                        <span class="playground-tile-label">COLREGs TC-CBF Playground</span>
+                    </div>
+                    <p class="playground-tile-title">Efficient COLREGs-Compliant Collision Avoidance using Turning Circle-based Control Barrier Function</p>
+                </a>
             </div>
             <div class="tabs">
                 <button class="tab-btn active" onclick="openTab(event, 'research-algorithm')">Algorithm</button>
@@ -2505,22 +2519,7 @@
         "research_slides_open": `View research slides`,
         "research_playground_open": `Open interactive playground`,
         "pg_tag": `Interactive companion to the paper`,
-        "pg_desc": `Guide path-free multimodal MPC that searches over the side on which each obstacle is passed; the side is encoded directly as a turning circle-based control barrier function (TC-CBF) constraint.`,
-        "pg_f1": `<b>TC-CBF</b>: safety measured from the turning-circle centre <i>p</i><sub>σ</sub>; h<sub>σ</sub> ≥ 0 keeps a hard turn to side σ collision-free`,
-        "pg_f2": `<b>Mode enumeration</b>: passing sides σ ∈ {−1, +1}<sup>M</sup> give K = 2<sup>M</sup> OCPs; the lowest-cost mode is selected (hysteresis η)`,
-        "pg_f3": `<b>Baselines</b>: ED-CBF · single-mode TC-CBF, robot–pedestrian and ship (Nomoto) models`,
-        "pg_note": `Paper: batched acados (SQP-RTI, HPIPM) · this page: warm-started Gauss–Newton iLQR`,
         "pg_open": `Open the playground`,
-        "pg2_desc": `Turning circle-based control barrier function (TC-CBF) with MPC for nonholonomic vehicles, solved live in the browser at 10&nbsp;Hz and sailed side by side with a Euclidean-distance CBF (ED-CBF) on the same course.`,
-        "pg2_f1": `<b>TC-CBF</b>: keeps at least one of the left/right turning circles set by the current speed and heading clear of the obstacle, so an escape turn always stays open`,
-        "pg2_f2": `<b>Comparison</b>: MPC-TCCBF, MPC-EDCBF and MPC-DC run the same course at once; arrival time, speed error, cross-track error and minimum clearance are tallied live`,
-        "pg2_f3": `<b>Models and scenarios</b>: Heron ASV (Fossen 3-DOF, identified coefficients) and unicycle UGV; static, head-on, overtaking, traffic and random obstacles`,
-        "pg2_note": `Paper: acados · this page: single-shooting Gauss–Newton NMPC with LM damping; reproduces the paper's trend, not its exact numbers`,
-        "pg3_desc": `COLREGs-compliant multi-ship collision avoidance with the turning circle-based control barrier function (TC-CBF) as a safety filter: a three-variable QP corrects the LOS-PD command at every step. The same filter also runs decentralised multi-robot avoidance without communication.`,
-        "pg3_f1": `<b>Safety filter</b>: a QP with ḣ<sub>i</sub> + γh<sub>i</sub> ≥ −s minimally corrects the LOS-PD input (a, r) so the starboard turning circle stays clear of every give-way target (relative degree one)`,
-        "pg3_f2": `<b>COLREGs side selection</b>: a starboard-circle barrier only as give-way vessel (head-on, Rule 14; overtaking, 13; starboard crossing, 15); none as stand-on vessel (port crossing, 17; overtaken, 13)`,
-        "pg3_f3": `<b>Scenarios</b>: the paper's 7-ship traffic, head-on, crossing, overtaking and random traffic; Robots mode: circle swap, crossing flows, intersection`,
-        "pg3_note": `Port of the paper's MATLAB code with the same gains and thresholds · OSQP replaced by an exact active-set QP solver`,
         "research_playground_colregs": `Open COLREGs playground`,
         "contact_intro_slides": `View lab introduction slides`,
         "role_first": `First author`,
