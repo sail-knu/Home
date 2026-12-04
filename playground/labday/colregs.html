@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>바다 위 교통 규칙 체험 · SAIL 랩 데이</title>
-<meta name="description" content="학부생 체험용 COLREGs TC-CBF 데모: 복잡한 통항로를 끝없이 도는 내 배가 해상 교통 규칙에 따라 오른쪽으로 피하는 과정을 안전 필터를 켜고 끄며 비교해 봅니다.">
+<title>바다 위 충돌 회피 체험 · SAIL 랩 데이</title>
+<meta name="description" content="학부생 체험용 TC-CBF 데모: 복잡한 통항로를 끝없이 도는 내 배가 가장 가까이 지나갈 지점(CPA)을 보고, 다른 배가 왼쪽으로 지나가면 오른쪽(우현)으로, 오른쪽으로 지나가면 왼쪽(좌현)으로 피하는 과정을 안전 필터를 켜고 끄며 비교해 봅니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -83,7 +83,7 @@ div.paper-chip:hover{box-shadow:0 8px 22px rgba(15,23,42,.18)}
 }
 
 /* bright colours (the only theme on this page) */
-html[data-theme=light]{color-scheme:light;--bg:#eef3f8;--panel:#ffffff;--panel2:#f4f7fb;--line:rgba(15,23,42,.14);--text:#0f1b2d;--muted:#56667c;--accent:#0284c7;--sel:#ea580c;--stbd:#16a34a}
+html[data-theme=light]{color-scheme:light;--bg:#eef3f8;--panel:#ffffff;--panel2:#f4f7fb;--line:rgba(15,23,42,.14);--text:#0f1b2d;--muted:#56667c;--accent:#0284c7;--sel:#ea580c;--stbd:#16a34a;--port:#dc2626}
 html[data-theme=light] .scene{background:#dce9f1}
 html[data-theme=light] .view{background:#cfe1ec}
 html[data-theme=light] .hud{background:rgba(255,255,255,.9)}
@@ -113,7 +113,8 @@ html[data-theme=light] .toast{background:rgba(236,253,245,.96);border-color:rgba
           <div class="hud hud-legend">
             <span><i class="lg" style="background:var(--sel)"></i>필터가 예측한 내 배의 항로</span>
             <span><i class="lg dash" style="border-color:#c4ccd3"></i>필터가 없을 때의 항로</span>
-            <span><i class="lg ring" style="border-color:var(--stbd)"></i>지금 피하고 있는 배</span>
+            <span><i class="lg ring" style="border-color:var(--stbd)"></i>오른쪽(우현)으로 피하는 배</span>
+            <span><i class="lg ring" style="border-color:var(--port)"></i>왼쪽(좌현)으로 피하는 배</span>
           </div>
           <div class="compass" aria-hidden="true">
             <svg viewBox="-24 -24 48 48" id="compass">
@@ -171,10 +172,11 @@ html[data-theme=light] .toast{background:rgba(236,253,245,.96);border-color:rgba
 <script src="../colregs/js/core.js"></script>
 <script src="../colregs/js/scene.js"></script>
 <script>
-/* Lab-day COLREGs demo: the own ship sails a closed patrol loop forever while constant-velocity
-   traffic is generated ahead of it (head-on, crossing from starboard, overtaking, two-ship
-   encounters, passing ships outside the loop) and removed once it is past. Only the safety filter
-   can be switched; the simulation always runs. */
+/* Lab-day collision-avoidance demo: the own ship sails a closed patrol loop forever while
+   constant-velocity traffic is generated ahead of it (head-on, crossing from either side, overtaking,
+   two-ship encounters, passing ships outside the loop) and removed once it is past. Which way it gives
+   room follows the closest point of approach, not COLREGs (see P.sideRule). Only the safety filter can
+   be switched; the simulation always runs. */
 (function () {
 'use strict';
 const TC = window.TC;
@@ -182,7 +184,8 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const TAU = 2 * Math.PI;
 // the own ship is orange everywhere (hull, track, safety zone, route map), like its predicted path;
-// red is left for overlapping safety zones and green for the ships being avoided, so traffic uses neither,
+// green and red ring the ships being avoided (to starboard and to port) and red also marks overlapping
+// safety zones, so traffic uses neither,
 // nor blues that would vanish on the sea; these read on the blue water and on the white route map
 const OWN_COLOR = '#ea580c';
 const TRAFFIC_COLORS = ['#d946ef', '#eab308', '#8b5cf6', '#ec4899', '#14b8a6', '#a16207'];
@@ -234,11 +237,14 @@ const P = TC.defaults();
 const GAMMAS = [0.002, 0.003, 0.005, 0.007, 0.01, 0.015, 0.02, 0.03, 0.05, 0.07, 0.1];
 P.gamma = 0.01;
 P.kTurn = 5;
-P.absBearing = false;   // the own ship changes course around the loop, so COLREGs sectors use the relative bearing
-// The other ships hold course and speed, so nobody else gives way: like a stand-on vessel under
-// Rule 17(b), the own ship keeps its starboard turning circle clear of every ship on a risky course
-// (not only those it must give way to), and only of ships forward of the beam (paper code).
-P.sideRule = 'all';
+P.absBearing = false;   // the own ship changes course around the loop, so the encounter sectors use the relative bearing
+// The other ships hold course and speed, so the own ship gives room to every ship on a risky course
+// forward of the beam (paper code), and not by COLREGs: it takes the side the ship already passes at the
+// closest point of approach (CPA). A ship that will pass on its port (left) side is avoided to starboard
+// (the starboard turning circle is kept clear of it), one that will pass to starboard is avoided to port.
+// The turn widens the gap the ship was already going to leave, so the choice holds as the own ship turns.
+// A ship that crosses the own track astern of it is ignored, unless it would come within 1.2 km.
+P.sideRule = 'cpa';
 const sim = new TC.Sim(P);
 const ui = {
   playing: true, speed: 120, acc: 0, cam: 'top', seed: 20261204, density: 10,   // always running: fast playback, top view that follows the own ship
@@ -280,7 +286,7 @@ function spawnTraffic(x, y, hdg, v) {
     wp: [[x, y], [x + 80000 * Math.cos(hdg), y + 80000 * Math.sin(hdg)]] });
   return true;
 }
-// one ship that meets the own ship near arc length sMeet, with the given COLREGs geometry; when its
+// one ship that meets the own ship near arc length sMeet, with the given geometry; when its
 // track would cross another traffic ship's, retry with a new speed and course a little further on
 function encounterShip(kind, sMeet) {
   const r = ex.rnd;
@@ -288,7 +294,8 @@ function encounterShip(kind, sMeet) {
     const s = sMeet + k * 600, meet = routeAt(s), tc = (s - ex.s) / V_OWN;
     let hdg, v;
     if (kind === 'ho') { hdg = meet.psi + Math.PI + (r() - 0.5) * 0.24; v = 3 + 1.5 * r(); }              // head-on (Rule 14)
-    else if (kind === 'gw') { hdg = meet.psi + Math.PI / 2 + (r() - 0.5) * 0.7; v = 2.5 + 1.5 * r(); }   // from starboard: own gives way (15)
+    else if (kind === 'gw') { hdg = meet.psi + Math.PI / 2 + (r() - 0.5) * 0.7; v = 2.5 + 1.5 * r(); }   // crossing from starboard
+    else if (kind === 'pc') { hdg = meet.psi - Math.PI / 2 + (r() - 0.5) * 0.7; v = 2.5 + 1.5 * r(); }   // crossing from port
     else { hdg = meet.psi + (r() - 0.5) * 0.1; v = 1.2 + r(); }                                         // slower ship ahead: overtaking (13)
     const off = (r() - 0.5) * 300;
     const mx = meet.x - Math.sin(meet.psi) * off, my = meet.y + Math.cos(meet.psi) * off;
@@ -299,9 +306,8 @@ function encounterShip(kind, sMeet) {
 // the next encounter on the schedule: ships that reach the loop at arc length sMeet when the own ship does
 function spawnEncounter(sMeet) {
   const r = ex.rnd;
-  // only encounters in which the own ship is the give-way vessel: the traffic holds course and speed,
-  // so a ship crossing from port (own ship stands on) would never be avoided by anyone
-  if (!ex.deck.length) ex.deck = shuffle(['ho', 'gw', 'ot', 'ho+gw', 'gw', 'ho', 'ot+ho', 'gw+gw'], r);
+  // the own ship gives room to every risky ship ahead (see P.sideRule), so ships cross from both sides
+  if (!ex.deck.length) ex.deck = shuffle(['ho', 'gw', 'pc', 'ot', 'ho+gw', 'pc', 'ho', 'ot+pc', 'gw+pc'], r);
   const kinds = ex.deck.pop().split('+');
   kinds.forEach((k, j) => encounterShip(k, sMeet + j * 900));
   ex.nextEnc = sMeet + (3000 + 1800 * r()) * densGap();
@@ -334,7 +340,7 @@ function spawnCrosser() {
   return false;
 }
 // above DENSE, crossers fill the traffic up to a few ships short of the density, leaving room for the
-// scheduled encounters (in which the own ship is the give-way vessel)
+// scheduled encounters
 const crossersWanted = () => (ui.density > DENSE ? ui.density - 3 : 0);
 
 function resetVoyage() {
@@ -441,7 +447,7 @@ function setFilter(on) {
 function applyTheme() {   // bright day sea; the route map takes its colours from the page
   if (world.setScene) world.setScene('day');
   const cs = getComputedStyle(document.documentElement), v = k => cs.getPropertyValue(k).trim();
-  ui.mapCol = { route: v('--muted'), leg: v('--accent'), own: v('--sel'), stbd: v('--stbd'), text: v('--text'), wp: v('--muted') };
+  ui.mapCol = { route: v('--muted'), leg: v('--accent'), own: v('--sel'), stbd: v('--stbd'), port: v('--port'), text: v('--text'), wp: v('--muted') };
   drawMap();
 }
 function syncShips() {
@@ -499,15 +505,16 @@ function drawMap() {
   for (let i = n0 + stp; i < tr.length; i += stp) g.lineTo(X(tr[i][0]), Y(tr[i][1]));
   g.lineTo(X(o.state[0]), Y(o.state[1])); g.stroke(); g.globalAlpha = 1;
 
-  // traffic: dot plus heading tick; ringed when the own ship currently keeps a barrier on it
-  const act = new Set(P.filter && o.ctl ? o.ctl.enc.filter(e => e.active).map(e => e.id) : []);
+  // traffic: dot plus heading tick; ringed when the own ship currently keeps a barrier on it, green when
+  // it gives room to starboard, red to port
+  const act = new Map(P.filter && o.ctl ? o.ctl.enc.filter(e => e.active).map(e => [e.id, e.side]) : []);
   for (const s of sim.ships) {
     if (s.own) continue;
     const x = X(s.state[0]), y = Y(s.state[1]), h = s.state[2], r = small ? 2.2 : 3;
     g.strokeStyle = s.color; g.lineWidth = 1.4;
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(h) * r * 2.6, y - Math.sin(h) * r * 2.6); g.stroke();
     g.fillStyle = s.color; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-    if (act.has(s.id)) { g.strokeStyle = C.stbd; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, r + 3, 0, TAU); g.stroke(); }
+    if (act.has(s.id)) { g.strokeStyle = act.get(s.id) > 0 ? C.stbd : C.port; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, r + 3, 0, TAU); g.stroke(); }
   }
   // own ship: arrow along its heading
   const x = X(o.state[0]), y = Y(o.state[1]), h = o.state[2], a = small ? 5 : 7;
@@ -554,12 +561,13 @@ function followShip() {
 
 /* ---------- extra cues drawn on top of the shared scene ----------
    range rings every km around the own ship (labelled astern), a compass that shows where
-   north is in the course-up view, and a green ring on every ship the filter is avoiding right now.
+   north is in the course-up view, and a ring on every ship the filter is avoiding right now: green when
+   the own ship gives it room to starboard, red to port.
    The rings are faint (the zones and paths matter more). A ~180 m hull is only a few pixels
    long from 5 km, so every ship also gets a glow of its colour on the water around it (a fixed
    size on screen), and hulls are lifted 10 m so the track lines pass under them, not over them. */
 const RINGS = [1000, 2000, 3000];
-const AVOID = 0x16a34a;   // --stbd
+const AVOID = { 1: 0x16a34a, '-1': 0xdc2626 };   // giving room to starboard (--stbd) or to port (--port)
 const GLOW_PX = 58, LIFT = 1, OWN_GLOW = '#fff4e6';   // the own ship's glow is near-white so it shows on its orange zone
 // where a range-ring label may go, relative to the bow (anticlockwise = to port), most preferred first
 const LABEL_AT = [192, 168, 145, 215, 120, 240, 95, 265, 60, 300, 325, 35].map(d => d * Math.PI / 180);
@@ -616,8 +624,9 @@ function decorate(op, hdg) {
   // heading up: north is (90° − heading) anticlockwise from the top of the screen
   deco.compass.style.transform = `rotate(${(hdg - Math.PI / 2) * 180 / Math.PI}deg)`;
   // stronger safety zones and predicted tracks than the research page's defaults, so every ship reads
-  // on the water from this distance; ships the filter keeps clear of right now get a green, thicker ring
-  const own = sim.own, act = new Set(P.filter && own && own.ctl ? own.ctl.enc.filter(e => e.active).map(e => e.id) : []);
+  // on the water from this distance; ships the filter keeps clear of right now get a thicker ring, green
+  // or red for the side the own ship gives them room on
+  const own = sim.own, act = new Map(P.filter && own && own.ctl ? own.ctl.enc.filter(e => e.active).map(e => [e.id, e.side]) : []);
   const near = 2 * P.rSafe * 0.1;
   // world size of GLOW_PX screen pixels at the own ship's distance from the camera
   const glowW = GLOW_PX * 2 * cam.position.distanceTo(world.controls.target) * Math.tan(cam.fov * Math.PI / 360) / h;
@@ -638,10 +647,10 @@ function decorate(op, hdg) {
     const z = vis.zone.position, breach = !s.own && Math.hypot(z.x - op.x * 0.1, z.z + op.y * 0.1) < near;
     if (!breach) vis.zone.material.opacity = s.own ? 0.2 : 0.26;   // the scene pulses overlapping zones in red itself
     if (s.own) continue;
-    const on = act.has(s.id), m = vis.zoneRing.material;
-    if (vis.avoid !== on) {
-      vis.avoid = on;
-      m.color.set(on ? AVOID : s.color); m.linewidth = on ? 3.4 : 2; m.opacity = on ? 1 : 0.95;
+    const side = act.get(s.id) || 0, m = vis.zoneRing.material;
+    if (vis.avoid !== side) {
+      vis.avoid = side;
+      m.color.set(side ? AVOID[side] : s.color); m.linewidth = side ? 3.4 : 2; m.opacity = side ? 1 : 0.95;
     }
   }
 }
@@ -741,7 +750,7 @@ function startPred() {
   const ships = sim.ships.map(s => ({
     id: s.id, own: s.own, controlled: sim.isControlled(s), wp: s.wp, vd: s.vd,
     state: s.state.slice(), input: s.input.slice(), preInput: s.preInput.slice(), prevErr: s.prevErr.slice(), pdInput: [0, 0],
-    latch: s.latch ? new Map(s.latch) : null, nominal: s.nominal, goal: s.goal, vmax: s.vmax, arrived: s.arrived,
+    latch: s.latch ? new Map(s.latch) : null, cpaSide: s.cpaSide || null, nominal: s.nominal, goal: s.goal, vmax: s.vmax, arrived: s.arrived,
   }));
   const me = ships.find(s => s.own);
   job = { ships, me, others: ships.filter(s => s !== me), path: [me.state[0], me.state[1]], k: 0, n: Math.ceil(ui.horizon / P.dt),

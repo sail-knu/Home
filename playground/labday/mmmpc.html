@@ -101,7 +101,7 @@ html.in-slide .ui-card [data-slide-hide]{display:none}
         <div class="hud ui-card" role="group" aria-label="시뮬레이션 설정">
           <div class="ui-row">
             <label class="ui-head" for="density"><span>사람 밀도</span><output id="densityOut" for="density">22명</output></label>
-            <input type="range" class="ui-range" id="density" min="6" max="40" step="2" value="22">
+            <input type="range" class="ui-range" id="density" min="6" max="30" step="2" value="22">
             <div class="ui-scale" aria-hidden="true"><span>한산</span><span>붐빔</span></div>
           </div>
           <div class="ui-row" data-slide-hide>
@@ -197,7 +197,7 @@ function setGoal(x, y) {
   const b = S.c.roam; x = clamp(x, b.xmin + 0.3, b.xmax - 0.3); y = clamp(y, b.ymin + 0.3, b.ymax - 0.3);
   S.world.home = [S.world.x[0], S.world.x[1]];
   S.world.setGoal(x, y);
-  toast('새 목표로 출발합니다!');
+  toast('목적지가 변경되었습니다.');
   refreshPlan();
 }
 
@@ -349,8 +349,9 @@ function frame(t) {
       w.step(S.planner, S.cfg); S.acc -= h;
       if (w.event) {
         const e = w.event; w.event = null;
-        if (e.type === 'goal') toast(`도착! (${w.reached}번째) · 다시 출발합니다`);
-        if (e.type === 'collision') toast('충돌! 그래도 계속 갑니다', true);
+        // the page says only two things: 목적지가 변경되었습니다 (setGoal) and 도착했습니다; backing up and
+        // contacts are not announced
+        if (e.type === 'goal') toast('도착했습니다.');
       }
       if (w.status !== 'run') break;
     }

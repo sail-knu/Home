@@ -214,13 +214,27 @@
     const geom = cls;
     const du = Vt * cos(pt) - Vo * cos(po), dv = Vt * sin(pt) - Vo * sin(po);
     const vv = du * du + dv * dv, dist = hypot(dx, dy);
-    let tcpa, dcpa;
-    if (vv < 1e-12) { tcpa = Infinity; dcpa = dist; }
-    else { tcpa = -(du * dx + dv * dy) / vv; dcpa = hypot(dx + du * tcpa, dy + dv * tcpa); }
+    let tcpa, dcpa, lat;
+    if (vv < 1e-12) { tcpa = Infinity; dcpa = dist; lat = cos(po) * dy - sin(po) * dx; }
+    else {
+      tcpa = -(du * dx + dv * dy) / vv;
+      const cx = dx + du * tcpa, cy = dy + dv * tcpa;
+      dcpa = hypot(cx, cy);
+      lat = cos(po) * cy - sin(po) * cx;   // where the target is at the CPA, across the own heading: + = to port
+    }
+    // astern: for a crossing target (tracks at least 22.5° apart), how far past the crossing point of the two
+    // tracks the own ship is when the target gets there: > 0 = it passes (or passed) astern, < 0 = ahead.
+    // Own ship at a, target at b seconds: p + vo·a = q + vt·b.
+    let astern = NaN;
+    const sx = Math.sin(pt - po);
+    if (Math.abs(sx) >= Math.sin(PI / 8) && Vt > 1e-6 && Vo > 1e-6) {
+      const vox = Vo * cos(po), voy = Vo * sin(po), vtx = Vt * cos(pt), vty = Vt * sin(pt), det = vtx * voy - vox * vty;
+      astern = Vo * ((vox * dy - voy * dx) - (vtx * dy - vty * dx)) / det;
+    }
     if (tcpa < 0) cls = 0;
     else if (!((tcpa < P.tcpaTh && dcpa < P.dcpaTh) || dist < P.distTh)) cls = 0;
     const phi = wrapPi(Math.atan2(dy, dx) - po);
-    return { cls, geom, tcpa, dcpa, dist, phi, ahead: Math.abs(phi) <= PI / 2 };
+    return { cls, geom, tcpa, dcpa, lat, astern, dist, phi, ahead: Math.abs(phi) <= PI / 2 };
   }
   TC.classify = classify;
 
@@ -252,6 +266,13 @@
     s.pdInput = [pd.acc, pd.rot];
     const enc = lite ? null : [];
     const G = [], g = [];
+    // 'cpa' keeps each target's side from the last update (s.cpaSide, replaced, never changed in place, so
+    // rollout copies can share it) and switches once the CPA lies P.cpaHold (default 0.2 rSafe = 100 m) on
+    // the other side. In the lab-day traffic, 100 m stopped the sides flickering on near-collision courses
+    // with the fewest zone overlaps; 0.4 rSafe or more, or never switching, held on to a side the traffic
+    // had made wrong and let the zones overlap more and deeper
+    const cpa = P.sideRule === 'cpa', prevSide = cpa ? s.cpaSide : null, nextSide = cpa ? new Map() : null;
+    const hold = P.cpaHold == null ? 0.2 * P.rSafe : P.cpaHold;
     for (let i = 0; i < others.length; i++) {
       const t = others[i];
       const c = classify(s, t, P);
@@ -261,14 +282,26 @@
         else if (c.cls <= 3) s.latch.set(t.id, c.cls);
         else if (s.latch.has(t.id)) { c.cls = s.latch.get(t.id); c.latched = true; }
       }
-      // 'colregs' (paper): starboard circle only for give-way encounters; 'all': for every risky neighbour
-      const side = (P.sideRule === 'all' ? c.cls > 0 : c.cls === 1 || c.cls === 2 || c.cls === 3) ? 1 : 0;
-      const active = side === 1 && (c.ahead || P.aheadOnly === false);   // paper: targets forward of the beam only
+      // 'colregs' (paper): starboard circle only for give-way encounters; 'all': for every risky neighbour;
+      // 'cpa': every risky neighbour, on the side it already passes at the CPA: a target that will pass to
+      // port is avoided to starboard (starboard circle, side 1), one passing to starboard to port (side −1)
+      let side;
+      // 'cpa' also ignores a ship that crosses the own track astern of it (see classify: astern), unless it
+      // comes closer than P.cpaAsternDcpa (default 1200 m with rSafe 500: the two zones keep 200 m apart).
+      // Ignoring every ship that passes astern let some cross a few tens of metres behind the stern.
+      const behind = cpa && c.astern > 0 && c.dcpa >= (P.cpaAsternDcpa == null ? 2.4 * P.rSafe : P.cpaAsternDcpa);
+      if (cpa) {
+        const prev = prevSide ? prevSide.get(t.id) : 0;
+        side = c.cls === 0 || behind ? 0 : prev && c.lat * prev > -hold ? prev : c.lat >= 0 ? 1 : -1;
+        if (side) nextSide.set(t.id, side);
+      } else side = (P.sideRule === 'all' ? c.cls > 0 : c.cls === 1 || c.cls === 2 || c.cls === 3) ? 1 : 0;
+      const active = side !== 0 && (c.ahead || P.aheadOnly === false);   // paper: targets forward of the beam only
       let row = null;
-      if (active || !lite) row = tcRow(s, t, P, 1);
+      if (active || !lite) row = tcRow(s, t, P, side || 1);
       if (active) { G.push([-row.Aa, -row.Ar, -1]); g.push(row.b); }
-      if (!lite) enc.push({ id: t.id, cls: c.cls, geom: c.geom, latched: !!c.latched, tcpa: c.tcpa, dcpa: c.dcpa, dist: c.dist, phi: c.phi, ahead: c.ahead, side, active, row });
+      if (!lite) enc.push({ id: t.id, cls: c.cls, geom: c.geom, latched: !!c.latched, tcpa: c.tcpa, dcpa: c.dcpa, lat: c.lat, astern: c.astern, behind, dist: c.dist, phi: c.phi, ahead: c.ahead, side, active, row });
     }
+    if (cpa) s.cpaSide = nextSide;
     const nCbf = g.length;
     G.push([1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, -1]);
     g.push(P.accMax, P.rotMax, P.accMax, P.rotMax, 0);
@@ -390,7 +423,7 @@
     const ships = sim.ships.map((s) => ({
       id: s.id, own: s.own, controlled: sim.isControlled(s), wp: s.wp, vd: s.vd,
       state: s.state.slice(), input: s.input.slice(), preInput: s.preInput.slice(), prevErr: s.prevErr.slice(), pdInput: [0, 0],
-      latch: s.latch ? new Map(s.latch) : null,
+      latch: s.latch ? new Map(s.latch) : null, cpaSide: s.cpaSide || null,
       nominal: s.nominal, goal: s.goal, vmax: s.vmax, arrived: s.arrived,
     }));
     const own = ships.find((s) => s.own);

@@ -26,7 +26,12 @@ function rngFrom(seed) {
 const CASES = {
   unicycle: {
     key: 'unicycle', nx: 4, nu: 2, yawIdx: -1, rudIdx: -1,
-    sMin: 0.0, sMax: 1.4, vDes: 1.0, wMax: 1.5, aMax: 1.0,
+    // LABDAY: the robot may back up at up to 0.5 m/s (was sMin 0). The people ignore the robot, so one that
+    // could only stop was walked into. In a 30-person crowd (16 runs of 120 s) backing away cut contact
+    // time 40 → 17 s and standing still 71 → 20 s, with the same number of goals reached.
+    // wRev adds wRev·s² for s < 0, so reversing stays a last resort: without it the robot reversed twice as
+    // long and reached fewer goals.
+    sMin: -0.5, sMax: 1.4, vDes: 1.0, wMax: 1.5, aMax: 1.0, wRev: 40,
     Rs: 0.30, bumper: 0.05,
     Ts: 0.3, N: 20, dtCtrl: 0.1, dtSim: 0.02,
     alpha: 0.35, eta: 0.25, M: 4, Ng: 3, iters: 2,
@@ -90,7 +95,9 @@ function makeModel(c) {
     };
     m.plantClamp = x => { x[3] = clamp(x[3], c.sMin, c.sMax); x[5] = clamp(x[5], -c.dmax, c.dmax); };
   }
-  m.Rof = s => (s > 0 ? s : 0) * m.dRds;   // minimum turning radius at speed s
+  // minimum turning radius at speed s. LABDAY: |s|, so backing up has turning circles too and the barrier
+  // tightens with reverse speed as it does going forward (was max(s, 0): no circles at all in reverse)
+  m.Rof = s => Math.abs(s) * m.dRds;
   const k1 = new Float64Array(m.nx), k2 = new Float64Array(m.nx), k3 = new Float64Array(m.nx),
     k4 = new Float64Array(m.nx), xt = new Float64Array(m.nx);
   m.rk4 = (x, u, dt, out) => {   // x and out may alias
@@ -132,6 +139,10 @@ function boxPen(m, X, off, lx, lxx) {
     const e = s > m.sMax ? s - m.sMax : s - m.sMin;
     v += m.rhoBox * e * e;
     if (lx) { lx[3] += 2 * m.rhoBox * e; lxx[3 * n + 3] += 2 * m.rhoBox; }
+  }
+  if (m.c.wRev && s < 0) {   // LABDAY: reversing costs extra (see CASES.unicycle)
+    v += m.c.wRev * s * s;
+    if (lx) { lx[3] += 2 * m.c.wRev * s; lxx[3 * n + 3] += 2 * m.c.wRev; }
   }
   if (m.rudIdx >= 0) {
     const d = X[off + m.rudIdx], e = Math.abs(d) - m.dmax;
@@ -194,10 +205,10 @@ class ILQR {
       J += c.rho2 * s * s + c.rho1 * s;
       if (!D) continue;
       const c1 = -(2 * c.rho2 * s + c.rho1), c2 = 2 * c.rho2, A = D.A, B = D.B, gx = this.gx, gu = this.gu;
-      const q0 = HP1[0], q1 = HP1[1], q2 = HP1[2], q3 = s1 > 0 ? HP1[3] * m.dRds : 0;
+      const q0 = HP1[0], q1 = HP1[1], q2 = HP1[2], q3 = HP1[3] * m.dRds * Math.sign(s1);   // LABDAY: dR/ds = sign(s)/w_max
       for (let col = 0; col < n; col++) gx[col] = (A[col] * q0 + A[n + col] * q1 + A[2 * n + col] * q2 + A[3 * n + col] * q3) * sc;
       gx[0] -= k * HP0[0] * sc; gx[1] -= k * HP0[1] * sc; gx[2] -= k * HP0[2] * sc;
-      if (s0 > 0) gx[3] -= k * HP0[3] * m.dRds * sc;
+      gx[3] -= k * HP0[3] * m.dRds * Math.sign(s0) * sc;
       for (let cc = 0; cc < 2; cc++) gu[cc] = (B[cc] * q0 + B[2 + cc] * q1 + B[4 + cc] * q2 + B[6 + cc] * q3) * sc;
       for (let u = 0; u < n; u++) {
         D.lx[u] += c1 * gx[u];

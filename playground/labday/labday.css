@@ -154,9 +154,16 @@ html.embed .scene-h{height:100vh!important}
    .ui-seg    two big buttons, the chosen one filled with the accent (.off turns red when chosen) */
 .hud.ui-card{top:12px;right:12px;width:300px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:18px;
   border:2px solid var(--accent);border-radius:18px;box-shadow:0 10px 30px rgba(15,23,42,.18)}
-/* a little see-through so the scene shows behind it; :root outranks each page's own .hud background */
-:root .hud.ui-card{background:rgba(255,255,255,.7);backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2)}
-.hud.ui-panel{background:#ffffff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgba(15,23,42,.12)}
+/* glass: every card that floats on a scene (settings, view modes, route map, legend, paper chip, compass and
+   the goal hint) has the same look, mostly see-through with a light blur so the scene behind them stays in
+   view. :root outranks each page's own .hud background. */
+:root{--glass:rgba(255,255,255,.45);--glass-blur:blur(3px) saturate(1.2)}
+:root .hud.ui-card,:root .hud.ui-panel,:root .hud.hud-legend,:root .hud.paper-chip,:root .compass{background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
+/* on the dark sea the glass turns blue-grey: darker small print and a soft white halo keep the text readable */
+:root .hud.ui-card,:root .hud.ui-panel,:root .hud.hud-legend,:root .hud.paper-chip{--muted:#334155;--p-muted:#334155;text-shadow:0 0 6px rgba(255,255,255,.6)}
+:root .hud.hud-legend{color:#1e293b}
+:root .hud.goal-hint{background:rgba(2,132,199,.6);border-color:transparent;backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
+.hud.ui-panel{border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgba(15,23,42,.12)}
 .ui-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px;font-size:1.15rem;font-weight:700;color:var(--text)}
 .ui-head output{font:700 1.35rem var(--mono);color:var(--accent)}
 .ui-scale{display:flex;justify-content:space-between;margin-top:2px;font-size:.85rem;color:var(--muted)}
