@@ -840,7 +840,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = API; else 
 const COL = {
   sea: '#ddd5c8', grid: 'rgba(92,80,64,0.12)', gridMajor: 'rgba(92,80,64,0.2)', text: '#0f172a', muted: '#475569',
   ego: '#ffffff', cand: '#0ea5e9', sel: '#f2711c', branch: '#d946ef', guard: '#ca8a04', port: '#ef4444', stbd: '#10b981',
-  track: 'rgba(202,138,4,0.6)', goal: '#f59e0b', ref: 'rgba(51,65,85,0.3)',
+  track: 'rgba(124,58,237,0.85)' /* LABDAY: violet as in 3D, was rgba(202,138,4,0.6) */, goal: '#f59e0b', ref: 'rgba(51,65,85,0.3)',
 };
 const HALF_PI = Math.PI / 2;
 
@@ -944,17 +944,22 @@ function drawScene(ctx, S) {
 
   // obstacle predicted tracks over the horizon
   const Th = S.cfg.N * c.Ts, tmp = [0, 0];
-  if (L.tracks) {
-    ctx.setLineDash([2, 5]); ctx.lineWidth = 1.3; ctx.strokeStyle = COL.track;
+  if (L.tracks) {   // LABDAY: bold, with an arrowhead (was a thin dashed line and a ring); tracksNear as in 3D
+    ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.strokeStyle = COL.track; ctx.fillStyle = COL.track;
+    const p0 = [0, 0];
     for (const o of w.obs) {
-      if (o.kind === 'static') continue;
+      if (o.kind === 'static' || (L.tracksNear && !slotInfo.has(o.id))) continue;
+      MMCore.predict(c, o, Th * 23 / 24, p0);
       ctx.beginPath();
       for (let k = 0; k <= 24; k++) { MMCore.predict(c, o, Th * k / 24, tmp); k ? ctx.lineTo(sx(tmp[0]), sy(tmp[1])) : ctx.moveTo(sx(tmp[0]), sy(tmp[1])); }
+      const ex = sx(tmp[0]), ey = sy(tmp[1]), a = Math.atan2(ey - sy(p0[1]), ex - sx(p0[0]));
+      if (Math.hypot(ex - sx(o.x), ey - sy(o.y)) < 12) continue;   // standing still
       ctx.stroke();
-      ctx.save(); ctx.setLineDash([2, 3]); ctx.strokeStyle = 'rgba(253,224,71,0.3)';
-      ctx.beginPath(); ctx.arc(sx(tmp[0]), sy(tmp[1]), sl(o.r), 0, 2 * Math.PI); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(ex + 7 * Math.cos(a), ey + 7 * Math.sin(a));
+      ctx.lineTo(ex - 7 * Math.cos(a) + 6 * Math.sin(a), ey - 7 * Math.sin(a) - 6 * Math.cos(a));
+      ctx.lineTo(ex - 7 * Math.cos(a) - 6 * Math.sin(a), ey - 7 * Math.sin(a) + 6 * Math.cos(a)); ctx.fill();
     }
-    ctx.setLineDash([]);
+    ctx.lineCap = 'butt';
   }
 
   // ego trail coloured by speed
@@ -1013,13 +1018,13 @@ function drawScene(ctx, S) {
       arrow(ctx, ox, oy, ox + o.vx * k, oy - o.vy * k, 'rgba(51,65,85,0.7)', 1.4);   // LABDAY-LIGHT
     }
     const si = slotInfo.get(o.id);
-    if (si) {
+    if (si && L.marks !== false) {   // LABDAY: the plain view has no rings, sides or labels
       const ring = rr + 5;
       ctx.lineWidth = 2;
       if (si.branch) { ctx.strokeStyle = COL.branch; ctx.setLineDash([]); }
       else { ctx.strokeStyle = COL.guard; ctx.setLineDash([5, 3]); }
       ctx.beginPath(); ctx.arc(ox, oy, ring, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
-      if (useTC) {   // passing side: the ego goes by on side sigma of this obstacle
+      if (useTC && L.sides !== false && (si.branch || L.sides === 'all')) {   // passing side: the ego goes by on side sigma of this obstacle
         const a = -(psi - si.sig * HALF_PI);
         ctx.strokeStyle = si.sig > 0 ? COL.stbd : COL.port; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(ox, oy, ring + 4, a - 0.75, a + 0.75); ctx.stroke();
@@ -1167,7 +1172,7 @@ const HALF_PI = Math.PI / 2, TAU = 2 * Math.PI;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // LABDAY-LIGHT: goal amber instead of yellow so it reads on the pale floor (was goal: 0xfacc15)
-const HEX = { sel: 0xf2711c, cand: 0x0ea5e9, viol: 0xef4444, port: 0xef4444, stbd: 0x10b981, branch: 0xd946ef, guard: 0xca8a04, track: 0xfde047, goal: 0xf59e0b, accent: 0x38bdf8 };
+const HEX = { sel: 0xf2711c, cand: 0x0ea5e9, viol: 0xef4444, port: 0xef4444, stbd: 0x10b981, branch: 0xd946ef, guard: 0xca8a04, track: 0xb45309 /* LABDAY-LIGHT: dark amber on the pale floor, was 0xfde047 */, goal: 0xf59e0b, accent: 0x38bdf8, pred: 0x7c3aed /* LABDAY: people's predicted tracks, violet so they never read as the robot's orange plan */ };
 const CLOTH = [0x5b6b7f, 0x7a6a8a, 0x3f6a8a, 0x8b6f5a, 0x6d7f6a, 0x7c5f5f, 0x52606d, 0x8a7f6d, 0x5f6f8f, 0x6b7280];
 const SKIN = [0xe0b899, 0xc99a77, 0xa87452, 0xf1c9a5, 0x8d5a3b];
 const PANTS = [0x1f2937, 0x27303f, 0x2f2a26, 0x1e293b, 0x3b3f4a];
@@ -1188,7 +1193,7 @@ const STYLE = {
 
 let renderer, host, labelsEl, raycaster, ndc, V, CASES, cur = null, W = 800, H = 450, lastSimT = 0;
 const G = {}, worlds = {};
-const buf = new Float32Array(2 * 64), trackBuf = new Float32Array(2 * 1200), trailBuf = new Float32Array(2 * 700);
+const buf = new Float32Array(2 * 64), trackBuf = new Float32Array(2 * 13), tickBuf = new Float32Array(2 * 160), trailBuf = new Float32Array(2 * 700);   // LABDAY: trackBuf holds one person's track, tickBuf the ticks
 
 // ------------------------------------------------------------------ helpers
 function ringGeo(inner, outer, ranges, k) {
@@ -1665,7 +1670,6 @@ function buildOverlays(wc) {
   O.ref = new Ribbon(s, 64, flat(0xe5eefc, 0.3), Z.ref * y);
   O.trail = new Ribbon(s, 700, flat(0x0ea5e9, 0.35), Z.trail * y);
   O.route = new Ribbon(s, 2, flat(HEX.goal, 0.22), Z.route * y);
-  O.track = makeDots(s, 1200, HEX.track, st.track);
   const [gr, colH, colR, topR] = st.goal;
   O.goal = new T.Group();
   const gm = new T.Mesh(ringGeo(gr - 3 * st.edge, gr, wc.key === 'ship' ? dashes(28, 0.6) : [[0, TAU]]), flat(HEX.goal, 0.9)); gm.position.y = Z.ring * y; O.goal.add(gm);
@@ -1681,6 +1685,29 @@ function buildOverlays(wc) {
   for (let k = 0; k < 2; k++) {
     O.hSeg.push(new Ribbon(s, 2, flat(0xe5eefc, 0.8), Z.seg * y));
     const l = document.createElement('div'); l.className = 'lab3d'; labelsEl.appendChild(l); O.hLab.push(l);
+  }
+  // LABDAY: where each person is headed (robot view), drawn bold: a strip over the horizon ending in an
+  // arrowhead, with a tick at every second. The arrowhead points along +x and is turned per person.
+  const head = new T.BufferGeometry();
+  head.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, -1, 0, -0.55, -1, 0, 0.55], 3));
+  const trkMat = flat(HEX.pred, 0.85);
+  O.trk = [];
+  for (let i = 0; i < 24; i++) {
+    const h = new T.Mesh(head, trkMat); h.visible = false; s.add(h);
+    O.trk.push({ line: new Ribbon(s, 13, trkMat, Z.track * y), head: h });
+  }
+  O.tick = makeDots(s, 160, 0xfff7ed, st.track * 2.6);
+  // LABDAY: what the robot looks at (robot view): its sensing disc with the forward sector it checks
+  // first, and the plaza beyond it dimmed
+  if (wc.key === 'unicycle') {
+    const rg = c.range, fv = c.fov;
+    O.sense = [
+      new T.Mesh(ringGeo(0.02, rg, [[0, TAU]], 12), flat(HEX.accent, 0.08)),
+      new T.Mesh(ringGeo(0.02, rg, [[-fv / 2, fv / 2]], 16), flat(HEX.accent, 0.16)),
+      new T.Mesh(ringGeo(rg - 0.06, rg, [[0, TAU]], 12), flat(0x0284c7, 0.7)),
+      new T.Mesh(ringGeo(rg, 80, [[0, TAU]], 12), flat(0x0f172a, 0.32)),
+    ];
+    O.sense.forEach(m => { m.visible = false; s.add(m); });
   }
 }
 
@@ -1823,11 +1850,13 @@ API.render = function (S, dtWall) {
     if (!p || p.r !== o.r || p.kind !== o.kind) { if (p) dropAgent(wc, o.id); p = wc.makeAgent(o); wc.agents.set(o.id, p); dirty = true; }
     p.grp.position.set(o.x, 0, -o.y);
     wc.updateAgent(p, o, dts, dtWall);
-    const si = info.get(o.id), ov = w.overrides.get(o.id);
-    p.ring.visible = !!(si && si.br); p.ringD.visible = !!(si && !si.br); p.arc.visible = !!(si && useTC);
-    if (si && useTC) { p.arc.material.color.setHex(si.sig > 0 ? HEX.stbd : HEX.port); p.arc.rotation.y = psi - si.sig * HALF_PI; }
-    const fix = ov ? (ov > 0 ? 'σ+1 fixed' : 'σ−1 fixed') : '';
-    setLabel(p.lab, si ? (si.br ? 'B' : 'G') + si.idx + (fix ? ' · ' + fix : '') : fix, si && si.br ? 'b' : 'g', o.x, o.y, st.labelH);
+    // LABDAY: rings and labels only with L.marks, passing-side arcs only with L.sides ('all', or 'branch' for
+    // the four people whose sides the modes try both ways); the plain view shows none of them. A branch
+    // person is labelled with its number alone (1-4), a guard one not at all.
+    const si = info.get(o.id), mk = L.marks !== false, sd = !!(L.sides && si && useTC && (si.br || L.sides === 'all'));
+    p.ring.visible = !!(mk && si && si.br); p.ringD.visible = !!(mk && si && !si.br); p.arc.visible = sd;
+    if (sd) { p.arc.material.color.setHex(si.sig > 0 ? HEX.stbd : HEX.port); p.arc.rotation.y = psi - si.sig * HALF_PI; }
+    setLabel(p.lab, mk && si && si.br ? String(si.idx) : '', 'b', o.x, o.y, st.labelH);
   }
   for (const id of Array.from(wc.agents.keys())) if (!seen.has(id)) { dropAgent(wc, id); dirty = true; }
   if (dirty) { wc.pick = []; wc.agents.forEach(p => { wc.pick.push(...p.meshes); }); }
@@ -1835,6 +1864,7 @@ API.render = function (S, dtWall) {
   // own vehicle, its safety ring and turning circles
   wc.updateEgo(x);
   O.rs.position.set(x[0], Z.rs * y, -x[1]);
+  if (O.sense) O.sense.forEach((m, i) => { m.visible = !!L.sense; m.position.set(x[0], (Z.wake + 0.5) * y, -x[1]); if (i === 1) m.rotation.y = psi; });   // LABDAY
   const R = S.model.Rof(x[3]), showC = L.circles && R > 1e-3;
   for (const sg of [1, -1]) {
     const a = psi - sg * HALF_PI, cx = x[0] + R * Math.cos(a), cy = x[1] + R * Math.sin(a);
@@ -1868,16 +1898,27 @@ API.render = function (S, dtWall) {
     fill(last.plans[last.ksel]); O.chosen.set(buf, N + 1, st.sel); setDots(O.stage, buf, N + 1, Z.dots * y);
     if (L.ref && last.ref) { fill(last.ref); O.ref.set(buf, N + 1, st.ref); }
   }
-  // predicted tracks of the moving obstacles over the horizon
-  let q = 0;
+  // predicted tracks of the moving obstacles over the horizon. LABDAY: drawn bold (strip, arrowhead and a
+  // tick every sixth of the horizon, i.e. every second) in place of the small dots; tracksNear keeps only
+  // the people the plan avoids
+  let q = 0, nk = 0;
+  O.trk.forEach(t => { t.line.mesh.visible = false; t.head.visible = false; });
   if (L.tracks) {
-    const Th = S.cfg.N * c.Ts, tmp = [0, 0];
+    const Th = S.cfg.N * c.Ts, tmp = [0, 0], hs = st.track * 5;
     for (const o of w.obs) {
-      if (o.kind === 'static') continue;
-      for (let k = 1; k <= 12 && q < 1200; k++) { MMCore.predict(c, o, Th * k / 12, tmp); trackBuf[2 * q] = tmp[0]; trackBuf[2 * q + 1] = tmp[1]; q++; }
+      if (o.kind === 'static' || (L.tracksNear && !info.has(o.id)) || nk >= O.trk.length) continue;
+      for (let k = 0; k <= 12; k++) { MMCore.predict(c, o, Th * k / 12, tmp); trackBuf[2 * k] = tmp[0]; trackBuf[2 * k + 1] = tmp[1]; }
+      const dx = trackBuf[24] - trackBuf[22], dy = trackBuf[25] - trackBuf[23];
+      if (Math.hypot(trackBuf[24] - trackBuf[0], trackBuf[25] - trackBuf[1]) < 2 * hs) continue;   // standing still
+      const t = O.trk[nk++], tx = trackBuf[24], ty = trackBuf[25], sl = Math.hypot(dx, dy) || 1, back = Math.min(0.7 * hs, 0.9 * sl);
+      for (let k = 2; k <= 10 && q < O.tick.max; k += 2) { tickBuf[2 * q] = trackBuf[2 * k]; tickBuf[2 * q + 1] = trackBuf[2 * k + 1]; q++; }
+      trackBuf[24] = tx - dx / sl * back; trackBuf[25] = ty - dy / sl * back;   // the strip ends under the arrowhead
+      t.line.set(trackBuf, 13, st.track * 1.3);
+      t.head.position.set(tx, (Z.track + 1) * y, -ty);
+      t.head.rotation.y = Math.atan2(dy, dx); t.head.scale.setScalar(hs); t.head.visible = true;
     }
   }
-  setDots(O.track, trackBuf, q, Z.track * y);
+  setDots(O.tick, tickBuf, q, (Z.track + 2) * y);
   const tr = w.trail, nt = Math.min(tr.length, 700);
   for (let i = 0; i < nt; i++) { const p = tr[tr.length - nt + i]; trailBuf[2 * i] = p[0]; trailBuf[2 * i + 1] = p[1]; }
   O.trail.set(trailBuf, nt, st.trail);

@@ -179,3 +179,17 @@ html.embed .scene-h{height:100vh!important}
   :root .hud.ui-card{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}  /* below the scene: nothing to see through */
   .ui-row{flex:1 1 220px}
 }
+
+/* ---------- the paper behind a demo, as a chip inside its scene ----------
+   Shown only when the demo is framed in the lab slide deck (src "...?slide": labday-ui.js adds html.in-slide);
+   the demo pages and the two-up page leave it out. The frame there is always >= 1000 px wide (the deck
+   scales it), so there is no phone layout. Markup: a.hud.paper-chip > .pc-body (.pc-title, .pc-meta),
+   just the title and the authors. */
+html:not(.in-slide) .paper-chip{display:none!important}
+.paper-chip{--p-ink:#0f1b2d;--p-muted:#56667c;--p-line:rgba(15,23,42,.1);--p-navy:#0b2545;--p-hot:#ea580c}
+.hud.paper-chip{left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:min(660px,calc(100% - 520px));
+  padding:9px 16px;border-radius:14px;text-decoration:none;color:var(--p-ink);background:rgba(255,255,255,.93);border:1px solid var(--p-line);box-shadow:0 8px 22px rgba(15,23,42,.18)}
+.paper-chip:hover{box-shadow:0 10px 26px rgba(15,23,42,.26)}
+.paper-chip .pc-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.paper-chip .pc-title{font-weight:700;font-size:.9rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.paper-chip .pc-meta{font-size:.76rem;color:var(--p-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

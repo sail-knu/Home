@@ -34,6 +34,37 @@ if (window.self !== window.top) { document.documentElement.classList.add('embed'
 .hud-play{left:0;right:0;bottom:0;padding:0;border:0;border-radius:0;background:transparent!important;backdrop-filter:none;-webkit-backdrop-filter:none}
 .hud-play .progress{height:4px;border-radius:0}
 .hud-legend{bottom:16px}
+/* range-ring distances and the compass (course-up view: the compass turns with the route) */
+.rr{position:absolute;left:0;top:0;z-index:2;pointer-events:none;padding:1px 7px;border-radius:999px;background:rgba(8,30,48,.32);color:rgba(241,247,251,.78);font:600 12px/1.4 var(--mono);white-space:nowrap;will-change:transform}
+.compass{position:absolute;right:16px;bottom:18px;z-index:4;width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(15,23,42,.22);pointer-events:none}
+.compass svg{display:block;width:100%;height:100%;overflow:visible}
+.compass .c-ring{fill:none;stroke:rgba(15,23,42,.18);stroke-width:1.2}
+.compass .c-n{fill:#dc2626}
+.compass .c-s{fill:#94a3b8}
+.compass .c-t{fill:#0f1b2d;font:700 10px var(--sans);text-anchor:middle;dominant-baseline:central}
+@media (max-width:720px){ .compass{width:46px;height:46px;right:10px;bottom:12px} .rr{font-size:11px} }
+/* a compact settings card (this page only; labday.css keeps the shared look): the on/off switch sits on
+   the filter's title row, and the rows, sliders and scale labels are packed tighter */
+.hud.ui-card{width:272px;gap:10px;padding:12px 16px 10px}
+.ui-card .ui-head{margin-bottom:0;font-size:1.02rem}
+.ui-card .ui-head output{font-size:1.12rem}
+.ui-card .ui-inline{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ui-card .ui-inline .ui-seg{flex:0 0 140px;padding:3px;gap:3px;border-radius:11px}
+.ui-card .ui-seg button{min-height:34px;font-size:.98rem;border-radius:8px}
+.ui-card .ui-range{height:28px}
+.ui-card .ui-range::-webkit-slider-runnable-track{height:10px;border-radius:5px}
+.ui-card .ui-range::-webkit-slider-thumb{width:24px;height:24px;margin-top:-7px;border-width:4px}
+.ui-card .ui-range::-moz-range-track,.ui-card .ui-range::-moz-range-progress{height:10px}
+.ui-card .ui-range::-moz-range-thumb{width:16px;height:16px;border-width:4px}
+.ui-card .ui-scale{margin-top:-2px;font-size:.78rem}
+@media (max-width:720px){ .hud.ui-card{width:auto;gap:10px 18px;padding:12px 14px} }
+/* the research behind this demo as Korean keywords, inside the scene (only in the lab slide deck: labday.css
+   hides the chip elsewhere). It sits right of the legend, as wide as its text, with type sized for a
+   scaled-down frame. No link: this paper has no public DOI yet, so the chip is a plain box (no hover lift). */
+html.in-slide .hud.paper-chip{left:236px;transform:none;width:max-content;max-width:calc(100% - 340px);align-items:flex-start;padding:10px 18px}
+html.in-slide .paper-chip .pc-title{font-size:1.15rem}
+html.in-slide .paper-chip .pc-meta{font-size:.9rem}
+div.paper-chip:hover{box-shadow:0 8px 22px rgba(15,23,42,.18)}
 /* γ only acts through the filter: dimmed (still usable) while it is off */
 .ui-card.filter-off [data-needs-filter]{opacity:.45}
 
@@ -82,16 +113,31 @@ html[data-theme=light] .toast{background:rgba(236,253,245,.96);border-color:rgba
           <div class="hud hud-legend">
             <span><i class="lg" style="background:var(--sel)"></i>필터가 예측한 내 배의 항로</span>
             <span><i class="lg dash" style="border-color:#c4ccd3"></i>필터가 없을 때의 항로</span>
+            <span><i class="lg ring" style="border-color:var(--stbd)"></i>지금 피하고 있는 배</span>
+          </div>
+          <div class="compass" aria-hidden="true">
+            <svg viewBox="-24 -24 48 48" id="compass">
+              <circle r="21" class="c-ring"/>
+              <path d="M0,-11 L5,2 L0,-1 L-5,2Z" class="c-n"/>
+              <path d="M0,13 L5,2 L0,5 L-5,2Z" class="c-s"/>
+              <text x="0" y="-16" class="c-t">N</text>
+            </svg>
+          </div>
+          <div class="hud paper-chip">
+            <span class="pc-body">
+              <span class="pc-title">선박 충돌 회피 · 제어 장벽 함수 · 가시선(LOS) 유도</span>
+              <span class="pc-meta">학부연구생 유재민 연구</span>
+            </span>
           </div>
           <div class="toast" id="toast" hidden></div>
           <div class="glerr" id="glError" hidden><b>이 브라우저에서는 3D 화면을 열 수 없습니다.</b> WebGL을 켜거나 다른 브라우저를 사용해 주세요.</div>
         </div>
         <div class="hud ui-card" role="group" aria-label="시뮬레이션 설정">
-          <div class="ui-row">
+          <div class="ui-row ui-inline">
             <div class="ui-head" id="filterLabel"><span>안전 필터</span></div>
             <div class="ui-seg" role="group" aria-labelledby="filterLabel">
-              <button type="button" data-filter="on">켜기<small>TC-CBF</small></button>
-              <button type="button" data-filter="off" class="off">끄기<small>항로만 따라가기</small></button>
+              <button type="button" data-filter="on" title="TC-CBF 안전 필터를 켭니다">켜기</button>
+              <button type="button" data-filter="off" class="off" title="필터 없이 항로만 따라갑니다">끄기</button>
             </div>
           </div>
           <div class="ui-row" data-needs-filter>
@@ -101,7 +147,7 @@ html[data-theme=light] .toast{background:rgba(236,253,245,.96);border-color:rgba
           </div>
           <div class="ui-row">
             <label class="ui-head" for="dens"><span>선박 밀도</span><output id="densVal" for="dens">10척</output></label>
-            <input type="range" class="ui-range" id="dens" min="4" max="16" step="2" value="10" aria-label="선박 밀도: 내 배 주변에 둘 배의 수">
+            <input type="range" class="ui-range" id="dens" min="0" max="13" step="1" value="3" aria-label="선박 밀도: 내 배 주변에 둘 배의 수 (4–100척)">
             <div class="ui-scale" aria-hidden="true"><span>한산</span><span>붐빔</span></div>
           </div>
         </div>
@@ -135,7 +181,12 @@ const TC = window.TC;
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const TAU = 2 * Math.PI;
-const colorFor = i => (i < TC.PAPER_COLORS.length ? TC.PAPER_COLORS[i] : TC.EXTRA_COLORS[(i - TC.PAPER_COLORS.length) % TC.EXTRA_COLORS.length]);
+// the own ship is orange everywhere (hull, track, safety zone, route map), like its predicted path;
+// red is left for overlapping safety zones and green for the ships being avoided, so traffic uses neither,
+// nor blues that would vanish on the sea; these read on the blue water and on the white route map
+const OWN_COLOR = '#ea580c';
+const TRAFFIC_COLORS = ['#d946ef', '#eab308', '#8b5cf6', '#ec4899', '#14b8a6', '#a16207'];
+const colorFor = i => (i === 0 ? OWN_COLOR : TRAFFIC_COLORS[(i - 1) % TRAFFIC_COLORS.length]);
 
 // Korean encounter labels on the ship tags (the rules in TC.ENC are unchanged)
 const KO = { none: ['위험 없음', ''], ho: ['정면', '피함'], ot: ['앞지름', '피함'], gw: ['횡단', '피함'], so: ['횡단', '그대로'], on: ['앞지름 당함', '그대로'] };
@@ -157,14 +208,22 @@ function routeAt(s) {   // point and course at arc length s along the loop
 }
 const V_OWN = 5;            // m/s
 const SWITCH = 900;         // turn onto the next leg this far before the corner
-// ship density = how many traffic ships to keep around the own ship (the 선박 밀도 slider, 4–16);
-// it also scales the spacing of encounters along the loop and how often a passing ship is added
+// ship density = how many traffic ships to keep around the own ship (the 선박 밀도 slider steps through
+// DENS, 4–100); it also scales the spacing of encounters along the loop and how often a passing ship is
+// added. Encounters and passers alone top out at about 15 ships, so above DENSE the rest of the traffic
+// is crossers: ships on every course that sail in from 8 km or more and pass near the own ship's route.
+const DENS = [4, 6, 8, 10, 12, 14, 16, 20, 30, 40, 50, 60, 80, 100];
+const DENSE = 16;
 const densGap = () => Math.min(2.5, Math.max(0.6, 10 / ui.density));
 const LEAD = 15000;         // encounters are placed up to this far ahead along the loop, so upcoming ships are visible early
 const HOME = { cx: 10000, cy: 15000, dist: 4600 };   // the "전체" camera frames the whole loop
 const SHIP_SCALE = 0.26;    // hulls drawn ~180 m long (medium ship) rather than 700 m
 const TRAFFIC_SEP = 1300;   // two traffic ships never pass closer than this (their 500 m zones stay apart)
 const TRAFFIC_T = 14400;    // over the next 4 h, longer than any traffic ship stays on the map
+// above DENSE ships these spacing rules are looser, or 100 ships would not fit around the own ship: a new
+// ship starts 1.3 km (not 2.6 km) from every other and keeps 1000 m (zones just touching) from every
+// traffic track over the next 15 min (not 4 h), and traffic is dropped once 14 km (not 10 km) astern
+const spacing = () => (ui.density > DENSE ? { start: 1300, sep: 1000, T: 900, drop: 14000 } : { start: 2600, sep: TRAFFIC_SEP, T: TRAFFIC_T, drop: 10000 });
 
 const P = TC.defaults();
 // γ, the CBF decay rate in ḣ + γh ≥ −s (paper 0.03), is on a slider (its label 0.010 in the HTML matches
@@ -183,7 +242,7 @@ P.sideRule = 'all';
 const sim = new TC.Sim(P);
 const ui = {
   playing: true, speed: 120, acc: 0, cam: 'top', seed: 20261204, density: 10,   // always running: fast playback, top view that follows the own ship
-  show: { circles: false, barriers: false, zones: true, fan: false, plan: true, nominal: true, trails: true, wakes: true, vectors: false, ring: false, labels: false, grid: true },   // no ship name tags
+  show: { circles: false, barriers: false, zones: true, fan: false, plan: true, nominal: true, trails: true, wakes: true, vectors: false, ring: false, labels: false, grid: false },   // no ship name tags; open sea, no chart grid (see seaWater)
   horizon: 1200, pred: null, nom: null, predDirty: true, lastPred: 0, predCost: 0, tTrail: 0, tStatus: 0, tMap: 0, tToast: 0,
 };
 let world, ex;
@@ -200,16 +259,16 @@ function mulberry32(a) {
 function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 function spawnTraffic(x, y, hdg, v) {
-  const o = sim.own, vx0 = v * Math.cos(hdg), vy0 = v * Math.sin(hdg);
+  const o = sim.own, vx0 = v * Math.cos(hdg), vy0 = v * Math.sin(hdg), sp = spacing();
   for (const s of sim.ships) {
-    if (Math.hypot(s.state[0] - x, s.state[1] - y) < 2600) return false;   // keep clear of other ships
+    if (Math.hypot(s.state[0] - x, s.state[1] - y) < sp.start) return false;   // keep clear of other ships
     if (s.own) continue;
     // traffic holds course and speed, so its closest approach to every other traffic ship is known
     // in advance: reject a new ship whose straight track would bring it near one already out there
     const rx = x - s.state[0], ry = y - s.state[1];
     const rvx = vx0 - s.state[3] * Math.cos(s.state[2]), rvy = vy0 - s.state[3] * Math.sin(s.state[2]);
     const vv = rvx * rvx + rvy * rvy, t = vv < 1e-9 ? 0 : Math.max(0, -(rx * rvx + ry * rvy) / vv);
-    if (t < TRAFFIC_T && Math.hypot(rx + rvx * t, ry + rvy * t) < TRAFFIC_SEP) return false;
+    if (t < sp.T && Math.hypot(rx + rvx * t, ry + rvy * t) < sp.sep) return false;
   }
   if (o) {   // never start a ship that is already far away and opening
     const dx = x - o.state[0], dy = y - o.state[1];
@@ -259,6 +318,24 @@ function spawnPasser() {
     if (spawnTraffic(px - v * Math.cos(hdg) * T, py - v * Math.sin(hdg) * T, hdg, v)) return;
   }
 }
+// dense traffic (above DENSE ships): a ship on any course whose track passes within 5 km of where the
+// own ship will be in 20–50 min. It starts at least 8 km from the own ship, beyond the edge of the view,
+// so it sails into the picture instead of appearing in it.
+function spawnCrosser() {
+  const r = ex.rnd, o = sim.own;
+  for (let k = 0; k < 6; k++) {
+    const tc = 1200 + 1800 * r(), meet = routeAt(ex.s + V_OWN * tc);
+    const hdg = TAU * r(), v = 1.5 + 2.5 * r(), miss = (r() - 0.5) * 10000;
+    const mx = meet.x - Math.sin(hdg) * miss, my = meet.y + Math.cos(hdg) * miss;   // miss distance across its own track
+    const x = mx - v * Math.cos(hdg) * tc, y = my - v * Math.sin(hdg) * tc;
+    if (Math.hypot(x - o.state[0], y - o.state[1]) < 8000) continue;
+    if (spawnTraffic(x, y, hdg, v)) return true;
+  }
+  return false;
+}
+// above DENSE, crossers fill the traffic up to a few ships short of the density, leaving room for the
+// scheduled encounters (in which the own ship is the give-way vessel)
+const crossersWanted = () => (ui.density > DENSE ? ui.density - 3 : 0);
 
 function resetVoyage() {
   ex = { rnd: mulberry32(ui.seed), leg: 0, lap: 1, s: 0, nextEnc: 0, deck: [], nShip: 0, nextPass: 0, nOv: 0, inOv: false };
@@ -266,12 +343,13 @@ function resetVoyage() {
   sim.load([{ own: true, name: '내 배', short: '내 배', uid: 1, color: colorFor(0), vd: V_OWN, wp: [l.p.slice(), l.q.slice()] }], { tf: Infinity, reciprocal: false });
   ex.nextEnc = 4200;
   while (ex.nextEnc <= LEAD && sim.ships.length - 1 < ui.density) spawnEncounter(ex.nextEnc);   // the stretch ahead is populated from the start
-  for (let i = Math.max(1, Math.round(0.3 * ui.density)); i > 0; i--) spawnPasser();
+  for (let i = Math.max(1, Math.round(0.3 * Math.min(ui.density, DENSE))); i > 0; i--) spawnPasser();
+  for (let i = 0; i < 4 * ui.density && sim.ships.length - 1 < crossersWanted(); i++) spawnCrosser();
   sim.updateControls();
   syncShips();
   world.setHome(HOME);
   world.updateTrails(sim);
-  ui.acc = 0; ui.pred = ui.nom = null; ui.predDirty = true; ui.lastPred = 0;
+  ui.acc = 0; ui.pred = ui.nom = null; ui.predDirty = true; ui.lastPred = 0; job = null;
   $('#toast').hidden = true;
   drawStatus(); drawMap();
 }
@@ -304,16 +382,18 @@ function voyageTick() {
   if (sim.k % 5) return;
 
   let changed = false;
+  const drop = spacing().drop;
   for (const s of sim.ships.slice()) {
     if (s.own) continue;
     const dx = s.state[0] - o.state[0], dy = s.state[1] - o.state[1], d = Math.hypot(dx, dy);
     const vx = s.state[3] * Math.cos(s.state[2]) - o.state[3] * Math.cos(o.state[2]);
     const vy = s.state[3] * Math.sin(s.state[2]) - o.state[3] * Math.sin(o.state[2]);
-    if (d > 45000 || (d > 10000 && dx * vx + dy * vy > 0)) { sim.remove(s.id); changed = true; }   // past and opening
+    if (d > 45000 || (d > drop && dx * vx + dy * vy > 0)) { sim.remove(s.id); changed = true; }   // past and opening
   }
   const n = sim.ships.length - 1;
   if (ex.nextEnc <= ex.s + LEAD && n < ui.density) { spawnEncounter(ex.nextEnc); changed = true; }
-  else if (n < ui.density - 3 && sim.t >= ex.nextPass) { spawnPasser(); ex.nextPass = sim.t + 300 * densGap(); changed = true; }
+  else if (n < Math.min(ui.density, DENSE) - 3 && sim.t >= ex.nextPass) { spawnPasser(); ex.nextPass = sim.t + 300 * densGap(); changed = true; }
+  for (let i = 0; i < 3 && sim.ships.length - 1 < crossersWanted(); i++) if (spawnCrosser()) changed = true;
   if (changed) { sim.updateControls(); syncShips(); ui.predDirty = true; }
 
   const L = sim.log;   // the page only reads the latest entries
@@ -324,7 +404,7 @@ function voyageTick() {
 /* ---------- controls ---------- */
 function build() {
   $$('[data-filter]').forEach(b => b.addEventListener('click', () => setFilter(b.dataset.filter === 'on')));
-  $('#dens').addEventListener('input', e => setDensity(+e.target.value));
+  $('#dens').addEventListener('input', e => setDensity(DENS[+e.target.value]));
   $('#gam').addEventListener('input', e => setGamma(GAMMAS[+e.target.value]));
 }
 function setGamma(g) {
@@ -338,8 +418,10 @@ function setDensity(n) {
   // more ships: refill the stretch ahead at the new spacing right away (traffic is checked every 5 simulated s)
   if (ex && n > ui.density) { ex.nextEnc = Math.min(ex.nextEnc, ex.s + 2500); ex.nextPass = 0; }
   ui.density = n;
-  $('#dens').value = String(n);
+  const i = DENS.indexOf(n);
+  if (i >= 0 && +$('#dens').value !== i) { $('#dens').value = String(i); window.LabdayUI && LabdayUI.paint($('#dens')); }
   $('#densVal').textContent = `${n}척`;
+  $('#dens').setAttribute('aria-valuetext', `${n}척`);   // the slider's value is a step index, not the count
   // fewer ships: drop the farthest ones (never those within 6 km), so the change shows at once
   const o = sim.own;
   if (!o) return;
@@ -418,7 +500,7 @@ function drawMap() {
   g.lineTo(X(o.state[0]), Y(o.state[1])); g.stroke(); g.globalAlpha = 1;
 
   // traffic: dot plus heading tick; ringed when the own ship currently keeps a barrier on it
-  const act = new Set(o.ctl ? o.ctl.enc.filter(e => e.active).map(e => e.id) : []);
+  const act = new Set(P.filter && o.ctl ? o.ctl.enc.filter(e => e.active).map(e => e.id) : []);
   for (const s of sim.ships) {
     if (s.own) continue;
     const x = X(s.state[0]), y = Y(s.state[1]), h = s.state[2], r = small ? 2.2 : 3;
@@ -437,38 +519,278 @@ function drawMap() {
   g.closePath(); g.fill(); g.stroke();
 }
 
-/* ---------- heading-up top view that follows the own ship ----------
-   Straight down, with the own ship at the centre of the screen and its heading pointing up. The
-   view turns with the ship's heading through a ~0.9 s lag, so quick avoidance turns at high playback
-   speed swing it smoothly instead of jerking it. Dragging cannot rotate or pan it away; the wheel or
-   a pinch still zooms in and out around the own ship. Scene units are 10 m (north is −z). */
-const TOP = { height: 700, min: 150, max: 3000, lag: 0.9 };   // 7 km above the water by default
-function followTop() {
+/* ---------- course-up view that follows the own ship ----------
+   The camera looks down on the own ship from astern, tilted 55° from straight down so the sea ahead
+   recedes in perspective (40° looked nearly straight down), with the own ship at the centre of the screen. Up on the screen is the course
+   of the current route leg (course-up, as on a ship's radar), not the ship's momentary heading: the
+   view stays still while the ship swings out to avoid someone, so the avoidance shows as the ship
+   turning, and the view only turns, gently (≤ 35°/s), when the route turns a corner. Dragging cannot
+   rotate or pan it away; the wheel or a pinch still zooms in and out around the own ship.
+   The near plane is pushed out to 500 m: with the default 20 m and the camera ~5 km away, the depth
+   buffer could not keep the safety zones (3 m above the water) in front of the sea, and they blinked.
+   Scene units are 10 m (north is −z). */
+const VIEW = { dist: 520, tilt: 55 * Math.PI / 180, min: 150, max: 3000, lag: 0.8, maxRate: 0.6, near: 50 };   // 5.2 km from the own ship
+function followShip() {
   const base = world.updateCamera.bind(world), ct = world.controls;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-  ct.enableRotate = false; ct.enablePan = false; ct.minDistance = TOP.min; ct.maxDistance = TOP.max;
+  ct.enableRotate = false; ct.enablePan = false; ct.minDistance = VIEW.min; ct.maxDistance = VIEW.max;
+  world.camera.near = VIEW.near; world.camera.updateProjectionMatrix();
   let dist = null, hdg = null;
   world.updateCamera = function (own, dt) {
     if (this.camMode !== 'top' || !own) return base(own, dt);
     this.tween = null;
-    dist = dist == null ? TOP.height : this.camera.position.distanceTo(ct.target);   // keeps the user's zoom
-    hdg = hdg == null ? own.psi :hdg + wrap(own.psi - hdg) * (1 - Math.exp(-dt / TOP.lag));
-    const ox = own.x * 0.1, oz = -own.y * 0.1, e = dist * 1e-3;
-    // a tiny offset astern of the ship sets which way is up on screen: the (smoothed) heading
-    this.camera.position.set(ox - Math.cos(hdg) * e, dist, oz + Math.sin(hdg) * e);
+    dist = dist == null ? VIEW.dist : this.camera.position.distanceTo(ct.target);   // keeps the user's zoom
+    const course = ex ? LEGS[ex.leg].psi : own.psi, turn = VIEW.maxRate * dt;
+    hdg = hdg == null ? course : hdg + Math.max(-turn, Math.min(turn, wrap(course - hdg) * (1 - Math.exp(-dt / VIEW.lag))));
+    const ox = own.x * 0.1, oz = -own.y * 0.1, fx = Math.cos(hdg), fz = -Math.sin(hdg);
+    const back = dist * Math.sin(VIEW.tilt), up = dist * Math.cos(VIEW.tilt);
+    this.camera.position.set(ox - fx * back, up, oz - fz * back);
     ct.target.set(ox, 0, oz);
     this.lastOwn = { x: own.x, y: own.y };
     ct.update();
+    decorate(own, hdg);   // runs just before the frame is rendered
   };
 }
 
-/* ---------- prediction and loop ---------- */
-function computePred() {
-  const t0 = performance.now(), own = sim.own;
-  ui.pred = own ? TC.rollout(sim, ui.horizon, 2, P.filter) : null;
-  ui.nom = own && ui.show.nominal && P.filter ? TC.rollout(sim, ui.horizon, 2, false) : null;
-  world.setPrediction(ui.pred, ui.nom, sim);
-  ui.predCost = performance.now() - t0;
+/* ---------- extra cues drawn on top of the shared scene ----------
+   range rings every km around the own ship (labelled astern), a compass that shows where
+   north is in the course-up view, and a green ring on every ship the filter is avoiding right now.
+   The rings are faint (the zones and paths matter more). A ~180 m hull is only a few pixels
+   long from 5 km, so every ship also gets a glow of its colour on the water around it (a fixed
+   size on screen), and hulls are lifted 10 m so the track lines pass under them, not over them. */
+const RINGS = [1000, 2000, 3000];
+const AVOID = 0x16a34a;   // --stbd
+const GLOW_PX = 58, LIFT = 1, OWN_GLOW = '#fff4e6';   // the own ship's glow is near-white so it shows on its orange zone
+// where a range-ring label may go, relative to the bow (anticlockwise = to port), most preferred first
+const LABEL_AT = [192, 168, 145, 215, 120, 240, 95, 265, 60, 300, 325, 35].map(d => d * Math.PI / 180);
+let deco = null;
+function panelRects() {   // the overlays on the scene, in its pixel frame, with a margin
+  const vr = $('#view').getBoundingClientRect();
+  return $$('.scene .hud, .scene .compass').map(el => el.getBoundingClientRect()).filter(r => r.width && r.height)
+    .map(r => ({ x0: r.left - vr.left - 26, y0: r.top - vr.top - 12, x1: r.right - vr.left + 26, y1: r.bottom - vr.top + 12 }));
+}
+function buildDecor() {
+  const circle = TC.unitCircle(160);
+  deco = {
+    blockers: [], tBlock: 0,
+    glows: new Map(),
+    glowGeo: new THREE.PlaneGeometry(1, 1),
+    rings: RINGS.map(r => {
+      const l = world.staticLine(circle, { color: 0xffffff, width: 1, opacity: 0.2, order: 2 });
+      l.scale.setScalar(r * 0.1);
+      return l;
+    }),
+    labels: RINGS.map(r => {
+      const el = document.createElement('span');
+      el.className = 'rr'; el.textContent = `${r / 1000} km`;
+      $('#view').appendChild(el);
+      return el;
+    }),
+    compass: $('#compass'),
+    v: new THREE.Vector3(),
+  };
+}
+function decorate(op, hdg) {
+  if (!deco) return;
+  const w = world.size.w, h = world.size.h, cam = world.camera, v = deco.v;
+  // each ring's distance label sits on the ring where it is on screen and clear of the panels,
+  // preferring astern (the path ahead stays uncluttered); it keeps its spot while that stays clear
+  const now = performance.now();
+  if (now - deco.tBlock > 500) { deco.tBlock = now; deco.blockers = panelRects(); }
+  const spot = (r, rel) => {
+    const a = hdg + rel;
+    v.set((op.x + r * Math.cos(a)) * 0.1, 0.5, -(op.y + r * Math.sin(a)) * 0.1).project(cam);
+    const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
+    if (v.z > 1 || x < 30 || x > w - 30 || y < 14 || y > h - 14) return null;
+    return deco.blockers.some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) ? null : { x, y };
+  };
+  RINGS.forEach((r, i) => {
+    deco.rings[i].position.set(op.x * 0.1, 0.5, -op.y * 0.1);
+    const el = deco.labels[i];
+    let rel = el._rel, p = rel != null ? spot(r, rel) : null;
+    for (let k = 0; !p && k < LABEL_AT.length; k++) { rel = LABEL_AT[k]; p = spot(r, rel); }
+    el._rel = p ? rel : null;
+    el.style.visibility = p ? 'visible' : 'hidden';
+    if (p) el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+  });
+  // heading up: north is (90° − heading) anticlockwise from the top of the screen
+  deco.compass.style.transform = `rotate(${(hdg - Math.PI / 2) * 180 / Math.PI}deg)`;
+  // stronger safety zones and predicted tracks than the research page's defaults, so every ship reads
+  // on the water from this distance; ships the filter keeps clear of right now get a green, thicker ring
+  const own = sim.own, act = new Set(P.filter && own && own.ctl ? own.ctl.enc.filter(e => e.active).map(e => e.id) : []);
+  const near = 2 * P.rSafe * 0.1;
+  // world size of GLOW_PX screen pixels at the own ship's distance from the camera
+  const glowW = GLOW_PX * 2 * cam.position.distanceTo(world.controls.target) * Math.tan(cam.fov * Math.PI / 360) / h;
+  for (const [id, g] of deco.glows) if (!world.vis.has(id)) { world.scene.remove(g); g.material.dispose(); deco.glows.delete(id); }
+  anchorPred();
+  for (const s of sim.ships) {
+    const vis = world.vis.get(s.id);
+    if (!vis) continue;
+    if (!vis.styled) { vis.styled = true; vis.pred.mat.opacity = 0.85; vis.pred.mat.linewidth = 2; }
+    vis.group.position.y = LIFT;
+    let g = deco.glows.get(s.id);
+    if (!g) {
+      g = new THREE.Mesh(deco.glowGeo, new THREE.MeshBasicMaterial({ map: world.glowTex, color: s.own ? OWN_GLOW : s.color, transparent: true, opacity: 1, depthWrite: false }));
+      g.rotation.x = -Math.PI / 2; g.renderOrder = 2; world.scene.add(g); deco.glows.set(s.id, g);
+    }
+    g.position.set(vis.group.position.x, 0.4, vis.group.position.z);
+    g.scale.setScalar(glowW);
+    const z = vis.zone.position, breach = !s.own && Math.hypot(z.x - op.x * 0.1, z.z + op.y * 0.1) < near;
+    if (!breach) vis.zone.material.opacity = s.own ? 0.2 : 0.26;   // the scene pulses overlapping zones in red itself
+    if (s.own) continue;
+    const on = act.has(s.id), m = vis.zoneRing.material;
+    if (vis.avoid !== on) {
+      vis.avoid = on;
+      m.color.set(on ? AVOID : s.color); m.linewidth = on ? 3.4 : 2; m.opacity = on ? 1 : 0.95;
+    }
+  }
+}
+
+/* ---------- open-sea water ----------
+   The shared scene's water is tuned for close-up views: from ~5 km its small waves fade out and the sea
+   reads as a flat blue sheet. This page swaps in water made for the distant view: wind waves in four
+   octaves, each faded out before it gets smaller than a few pixels (so nothing shimmers while the camera
+   follows the ship); slow darker and lighter patches; whitecaps that come and go, never under ~3 px; sky
+   reflection on the far, glancing water; and a light haze in the distance. All lengths are in metres. */
+const SEA = { deep: '#062b48', mid: '#0c4f78', light: '#2b87b0', sky: '#b7d3e6', foam: '#f4f9fc', haze: '#9fc0d4' };
+const SEA_VS = `varying vec3 vW;
+void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const SEA_FS = `
+uniform float uTime; uniform vec3 uSunDir;
+uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uLight; uniform vec3 uSky; uniform vec3 uFoam; uniform vec3 uHaze;
+varying vec3 vW;
+const vec2 WIND = vec2(0.8, 0.6);
+float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec3 noised(vec2 x){   // value noise and its gradient
+  vec2 i = floor(x), f = fract(x), u = f*f*(3.0 - 2.0*f), du = 6.0*f*(1.0 - f);
+  float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
+  float k1 = b - a, k2 = c - a, k4 = a - b - c + d;
+  return vec3(a + k1*u.x + k2*u.y + k4*u.x*u.y, du * vec2(k1 + k4*u.y, k2 + k4*u.x));
+}
+// one octave of wind sea, wavelength L, crests a little longer across the wind, drifting downwind;
+// returns the slope (metres per metre, times amp), faded out once L is under a few pixels
+vec2 octave(vec2 p, float L, vec2 dir, float speed, float amp, float mpp){
+  vec2 side = vec2(-dir.y, dir.x);
+  vec2 q = vec2(dot(p, dir) - uTime * speed, dot(p, side) * 0.75) / L;
+  vec3 n = noised(q);
+  return (n.y * dir + n.z * 0.75 * side) / L * amp * smoothstep(2.5, 7.0, L / mpp);
+}
+float caps(vec2 p, float cell, float mpp){   // whitecaps: one possible cap per cell, coming and going
+  vec2 i = floor(p / cell), f = fract(p / cell);
+  if (hash(i + 31.7) > 0.08) return 0.0;
+  vec2 ctr = 0.25 + 0.5 * vec2(hash(i + 3.1), hash(i + 7.3));
+  float ph = fract(uTime / (6.0 + 6.0 * hash(i + 11.9)) + hash(i + 5.5));
+  float life = smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.2, 0.6, ph));
+  vec2 d = (f - ctr) * cell;
+  vec2 e = vec2(dot(d, WIND) / 0.7, dot(d, vec2(-WIND.y, WIND.x)));   // a little short along the wind
+  float r = 6.0 + 7.0 * hash(i + 2.2), R = max(r, 1.6 * mpp);
+  return life * (1.0 - smoothstep(0.35 * R, R, length(e))) * min(1.0, r * r / (R * R));
+}
+void main(){
+  vec2 p = vW.xz * 10.0;
+  float mpp = max(length(fwidth(p)), 0.01);
+  vec3 V = normalize(cameraPosition - vW);
+  float dist = length(cameraPosition - vW) * 10.0;
+  vec2 g = octave(p, 430.0, WIND, 7.0, 1.0, mpp)
+         + octave(p, 190.0, normalize(vec2(-0.5, 0.87)), 5.0, 0.6, mpp)
+         + octave(p, 82.0, normalize(vec2(0.97, -0.26)), 3.4, 0.38, mpp)
+         + octave(p, 36.0, normalize(vec2(0.17, 0.99)), 2.3, 0.2, mpp);
+  vec2 sun = normalize(uSunDir.xz);
+  float lit = clamp(0.5 + 70.0 * dot(g, sun), 0.0, 1.0);   // faces toward the sun are lighter
+  float patches = noised(p / 2600.0 + vec2(uTime * 0.004, 0.0)).x * 0.6 + noised(p / 950.0 - vec2(0.0, uTime * 0.006)).x * 0.4;
+  vec3 col = mix(uDeep, uMid, lit);
+  col = mix(col, uLight, smoothstep(0.7, 1.0, lit) * 0.45);
+  col *= 0.84 + 0.32 * patches;
+  vec3 N = normalize(vec3(-g.x * 35.0, 1.0, -g.y * 35.0));
+  float F = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  col = mix(col, uSky, clamp(F * 1.7, 0.0, 0.55));
+  col = mix(col, uFoam, 0.75 * max(caps(p, 120.0, mpp), caps(p + 61.0, 90.0, mpp) * 0.5));
+  col = mix(col, uHaze, 0.5 * smoothstep(4500.0, 14000.0, dist));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+function seaWater() {
+  const o = world.oceanU, C = c => ({ value: new THREE.Color(c) });
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime: o.uTime, uSunDir: o.uSunDir, uDeep: C(SEA.deep), uMid: C(SEA.mid), uLight: C(SEA.light), uSky: C(SEA.sky), uFoam: C(SEA.foam), uHaze: C(SEA.haze) },
+    vertexShader: SEA_VS, fragmentShader: SEA_FS, fog: false,
+  });
+  m.extensions = { derivatives: true };
+  world.ocean.material.dispose(); world.ocean.material = m;
+}
+
+/* ---------- prediction and loop ----------
+   The own ship's filtered path is the closed-loop rollout of TC.rollout (core.js), stepped here a few
+   milliseconds per frame: it checks every traffic ship at every step, so with 100 ships it takes ~45 ms,
+   which in one go stalled the scene four times a second. With a few ships it still finishes in the
+   frame it starts. It predicts with the simulation's own step: a coarser step makes the filtered
+   prediction chatter, so its middle jumped ~180 m between recomputes and the path flickered on screen.
+   The rest is computed whole: the path without the filter depends on the own ship alone, and the
+   traffic holds course and speed, so its paths are straight lines (drawn from their two ends). */
+const PRED_BUDGET = 6;   // ms of prediction work per frame
+let job = null;
+const ownOnly = { P, ships: [], isControlled: s => s.own };
+function startPred() {
+  const own = sim.own, t0 = performance.now();
+  job = null;
+  if (!own) { ui.pred = ui.nom = null; world.setPrediction(null, null, sim); return; }
+  ownOnly.ships = [own];
+  const from = new Map([[own.id, [own.state[0], own.state[1]]]]);
+  if (!P.filter) { finishPred(TC.rollout(ownOnly, ui.horizon, P.dt, false), null, from, performance.now() - t0); return; }
+  const nom = ui.show.nominal ? TC.rollout(ownOnly, ui.horizon, P.dt, false) : null;
+  // the same copies as TC.rollout makes
+  const ships = sim.ships.map(s => ({
+    id: s.id, own: s.own, controlled: sim.isControlled(s), wp: s.wp, vd: s.vd,
+    state: s.state.slice(), input: s.input.slice(), preInput: s.preInput.slice(), prevErr: s.prevErr.slice(), pdInput: [0, 0],
+    latch: s.latch ? new Map(s.latch) : null, nominal: s.nominal, goal: s.goal, vmax: s.vmax, arrived: s.arrived,
+  }));
+  const me = ships.find(s => s.own);
+  job = { ships, me, others: ships.filter(s => s !== me), path: [me.state[0], me.state[1]], k: 0, n: Math.ceil(ui.horizon / P.dt),
+    nom, from, gamma: P.gamma, cost: performance.now() - t0 };
+}
+function stepPred() {
+  const j = job, t0 = performance.now(), dt = P.dt;
+  if (!P.filter || P.gamma !== j.gamma) { job = null; ui.predDirty = true; ui.lastPred = 0; return; }   // the filter changed: start over
+  while (j.k < j.n) {
+    // one step of TC.rollout with ownFilter = P.filter: the inputs at k = 0 are the simulation's own
+    if (j.k > 0) for (const s of j.ships) if (s.controlled) TC.control(s, s === j.me ? j.others : j.ships.filter(o => o !== s), P, P.filter, true); else s.input = [0, 0];
+    for (const s of j.ships) {
+      const x = s.state[0], y = s.state[1], psi = s.state[2], u = s.state[3], uMax = s.vmax ? s.vmax * 1.1 : Infinity;
+      s.state = [x + u * Math.cos(psi) * dt, y + u * Math.sin(psi) * dt, psi + s.input[1] * dt, Math.min(uMax, Math.max(0, u + s.input[0] * dt))];
+      s.preInput = s.input.slice();
+    }
+    j.path.push(j.me.state[0], j.me.state[1]);
+    j.k++;
+    if ((j.k & 15) === 0 && performance.now() - t0 > PRED_BUDGET) break;
+  }
+  j.cost += performance.now() - t0;
+  if (j.k < j.n) return;
+  job = null;
+  finishPred({ paths: new Map([[j.me.id, j.path]]), minSep: Infinity, minSepT: 0, dt }, j.nom, j.from, j.cost);
+}
+function finishPred(pred, nom, from, cost) {
+  for (const s of sim.ships) if (!sim.isControlled(s)) {
+    const x = s.state[0], y = s.state[1], L = s.state[3] * ui.horizon;
+    pred.paths.set(s.id, [x, y, x + L * Math.cos(s.state[2]), y + L * Math.sin(s.state[2])]);
+    from.set(s.id, [x, y]);
+  }
+  ui.pred = pred; ui.nom = nom;
+  world.setPrediction(pred, nom, sim);
+  ui.predFrom = from;   // where each path starts (see anchorPred)
+  ui.predCost = cost;
+}
+// The ships are drawn at a pose interpolated between simulation steps, up to a step behind the
+// simulation, while each predicted path starts where its ship was when the path was computed. Left
+// alone, a path jumped ahead of its ship at every step and fell back over the next frame: the paths
+// (and their dashes) shook by half a step every frame and looked like they were blinking. Shifting
+// every path by that difference each frame keeps it fixed to its ship.
+function anchorPred() {
+  const from = ui.predFrom, ov = world.ov;
+  if (!from) return;
+  for (const s of sim.ships) {
+    const vis = world.vis.get(s.id), f = from.get(s.id);
+    const dx = vis && f ? vis.group.position.x - f[0] * 0.1 : 0, dz = vis && f ? vis.group.position.z + f[1] * 0.1 : 0;
+    (s.own ? [ov.plan.obj, ov.nominal.obj, ov.ticks] : vis ? [vis.pred.obj] : []).forEach(o => o.position.set(dx, 0, dz));
+  }
 }
 let last = performance.now();
 function frame(now) {
@@ -481,7 +803,8 @@ function frame(now) {
     if (stepped) { syncShips(); ui.predDirty = true; }
   }
   const interval = ui.playing ? Math.min(250, Math.max(16, ui.predCost * 5)) : 0;
-  if (ui.predDirty && now - ui.lastPred >= interval) { computePred(); ui.lastPred = now; ui.predDirty = false; }
+  if (job) stepPred();
+  else if (ui.predDirty && now - ui.lastPred >= interval) { ui.lastPred = now; ui.predDirty = false; startPred(); if (job) stepPred(); }
   if (now - ui.tTrail > 200) { world.updateTrails(sim); ui.tTrail = now; }
   world.show = ui.show;
   world.update(sim, ui.playing ? Math.min(1, ui.acc / P.dt) : 1, dt, ui);
@@ -500,7 +823,9 @@ function boot() {
   world.staticLine(loop, { color: 0xffd166, width: 2.2, opacity: 0.85, dashed: true, dashSize: 50, gapSize: 35, order: 2 });
   world.scene.remove(world.ov.cpa);   // no ring at the predicted closest point of approach
   world.shipScale = SHIP_SCALE;       // medium ships (~180 m) instead of the 700 m hulls of the paper figures
-  followTop();
+  followShip();
+  seaWater();
+  buildDecor();
   build();
   applyTheme();
   setFilter(true);

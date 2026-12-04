@@ -20,6 +20,12 @@ if (window.self !== window.top) { document.documentElement.classList.add('embed'
 .hud{background:rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(15,23,42,.10)}
 .pill[data-s=run]{color:#0369a1}.pill[data-s=stalled]{color:#a16207}.pill[data-s=goal]{color:#15803d}.pill[data-s=collision]{color:#b91c1c}
 .btn{background:rgba(15,23,42,.04)}.btn:hover{background:rgba(15,23,42,.08)}
+/* the research chip (Korean keywords) shows only in the slide deck, at the bottom centre with the same
+   type size as the COLREGs one; the toast goes above it */
+html.in-slide .hud.paper-chip{max-width:min(680px,calc(100% - 80px));padding:10px 18px}
+html.in-slide .paper-chip .pc-title{font-size:1.15rem}
+html.in-slide .paper-chip .pc-meta{font-size:.9rem}
+html.in-slide .toast{bottom:124px}
 .toast{top:auto;bottom:76px;font-size:1.05rem;background:#ecfdf5;border-color:#86efac;color:#14532d;box-shadow:0 2px 10px rgba(15,23,42,.12)}
 .toast.bad{background:#fef2f2;border-color:#fca5a5;color:#7f1d1d}
 /* the one instruction students need, big and in the accent colour, on every screen size */
@@ -28,7 +34,9 @@ if (window.self !== window.top) { document.documentElement.classList.add('embed'
 .goal-hint b{font-size:1.45rem;line-height:1.3;font-weight:700}
 .goal-hint span{font-size:1rem;opacity:.92}
 @keyframes hint{0%{box-shadow:0 0 0 0 rgba(2,132,199,.45)}70%,100%{box-shadow:0 0 0 16px rgba(2,132,199,0)}}
-/* the settings card (crowd density, speed) uses the shared .ui-card controls from labday.css */
+/* the settings card (crowd density, speed) uses the shared .ui-card controls from labday.css.
+   The slide deck keeps only the crowd density and runs at the fast speed (see S.speed). */
+html.in-slide .ui-card [data-slide-hide]{display:none}
 @media (max-width:1180px){.goal-hint{left:12px;transform:none;max-width:calc(100% - 348px)}}
 @media (max-width:720px){
   .goal-hint{left:8px;right:8px;top:8px;transform:none;max-width:none;padding:8px 12px;border-radius:12px}
@@ -36,12 +44,28 @@ if (window.self !== window.top) { document.documentElement.classList.add('embed'
   .toast{bottom:58px}
 }
 @media (prefers-reduced-motion:reduce){.goal-hint{animation:none}}
-/* the scene is the whole page: one column, the paper line under it */
+/* the scene is the whole page (its paper chip shows only inside the lab slide deck, see labday.css) */
 .layout{grid-template-columns:minmax(0,1fr)}
-.paper{margin:12px 4px 0;font-size:1.1rem;line-height:1.5}
-.paper b{color:#1e293b;font-weight:600}
-@media (max-width:720px){.paper{font-size:.95rem}}
 @media (min-width:721px){.scene-h{height:clamp(380px,calc(100svh - 110px),960px)}}
+/* ---------- view modes ----------
+   A card under the settings card picks what the scene shows: the plain scene, or what the robot looks at (its
+   sensing range, the people it plans around, the space its CBF constraints keep it out of, where people are
+   headed). */
+.side-stack{position:absolute;top:12px;right:12px;z-index:5;width:300px;display:flex;flex-direction:column;gap:10px}
+.side-stack>.hud{position:static;width:auto}
+.hud.ui-card.mode-card{gap:8px;padding:14px}
+.mode-card .ui-head{margin:0 2px}
+.mode-list{display:flex;flex-direction:column;gap:6px}
+.mode-list button{display:grid;grid-template-columns:30px 1fr;column-gap:10px;align-items:center;padding:8px 10px;border:0;border-radius:12px;
+  background:rgba(15,23,42,.06);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mode-list button svg{grid-row:span 2;width:28px;height:28px;color:var(--accent)}
+.mode-list button b{font-size:1.02rem;line-height:1.25}
+.mode-list button small{font-size:.8rem;line-height:1.3;color:var(--muted)}
+.mode-list button:hover{background:rgba(15,23,42,.11)}
+.mode-list button.active{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(2,132,199,.35)}
+.mode-list button.active svg,.mode-list button.active small{color:rgba(255,255,255,.92)}
+.mode-list button:focus-visible{outline:3px solid rgba(2,132,199,.45);outline-offset:2px}
+@media (max-width:720px){ .side-stack{position:static;width:auto;gap:0} }
 /* MMMPC engine views: 2D canvas, Three.js layer and its floating labels */
 #sim{touch-action:none;cursor:crosshair}
 #view3d{position:absolute;left:0;top:0;right:0;z-index:2}
@@ -66,14 +90,21 @@ if (window.self !== window.top) { document.documentElement.classList.add('embed'
 
           <div class="hud tool-tip goal-hint"><b>바닥을 클릭하면 로봇이 그곳으로 갑니다</b><span>사람은 끌어서 옮길 수 있어요</span></div>
           <div class="toast" id="toast" hidden></div>
+          <a class="hud paper-chip" href="https://sail-knu.github.io/Multimodal-Trajectory-Planning-for-Surface-Vehicles/" target="_blank" rel="noopener" title="프로젝트 페이지 보기 (논문 심사 중)">
+            <span class="pc-body">
+              <span class="pc-title">멀티모달 경로 계획 · 선회원 기반 제어 장벽 함수</span>
+              <span class="pc-meta">진행 중인 연구</span>
+            </span>
+          </a>
         </div>
+        <div class="side-stack">
         <div class="hud ui-card" role="group" aria-label="시뮬레이션 설정">
           <div class="ui-row">
             <label class="ui-head" for="density"><span>사람 밀도</span><output id="densityOut" for="density">22명</output></label>
             <input type="range" class="ui-range" id="density" min="6" max="40" step="2" value="22">
             <div class="ui-scale" aria-hidden="true"><span>한산</span><span>붐빔</span></div>
           </div>
-          <div class="ui-row">
+          <div class="ui-row" data-slide-hide>
             <div class="ui-head" id="speedLabel"><span>속도</span></div>
             <div class="ui-seg" role="group" aria-labelledby="speedLabel">
               <button type="button" data-speed="1">보통</button>
@@ -81,8 +112,15 @@ if (window.self !== window.top) { document.documentElement.classList.add('embed'
             </div>
           </div>
         </div>
+        <div class="hud ui-card mode-card" role="group" aria-labelledby="modeLabel">
+          <div class="ui-head" id="modeLabel"><span>보기 모드</span></div>
+          <div class="mode-list">
+            <button type="button" data-mode="plain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></svg><b>기본 화면</b><small>로봇, 사람, 고른 경로</small></button>
+            <button type="button" data-mode="robot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4"/></svg><b>로봇이 보는 환경</b><small>CBF 제약 공간 · 사람 예측 경로</small></button>
+          </div>
+        </div>
+        </div>
       </div>
-      <p class="paper">관련 논문 · <b>Multimodal Trajectory Planning for Surface Vehicles using Turning Circle-based Control Barrier Function</b>, Changyu Lee (Under Revision)</p>
     </section>
   </main>
 </div>
@@ -104,10 +142,10 @@ const clamp = C.clamp;
 
 const S = {
   pg: 'mmmpc', caseKey: 'unicycle', c: null, model: null, cfg: null, scen: 'random', seed: 7, count: 12,
-  speedScale: 1, speed: 1, simSpeed: 1, patrol: true, world: null, planner: null, scnData: null,
+  speedScale: 1, speed: document.documentElement.classList.contains('in-slide') ? 2 : 1, simSpeed: 1, patrol: true, world: null, planner: null, scnData: null,
   acc: 0, drag: null,
   viewMode: 'orbit', has3d: false,
-  layers: { fan: true, circles: false, zones: false, tracks: false, ref: false, legend: false },
+  mode: 'plain', layers: null,   // what the scene shows: see MODES and setMode
   cam: { cx: 0, cy: 0, s: 1, fit: 0 }, view: { W: 800, H: 545, dpr: 1 },
 };
 S.fmtLen = v => (Number.isFinite(v) ? v.toFixed(2) + ' m' : '—');
@@ -283,6 +321,22 @@ $('density').addEventListener('input', ev => {
 });
 new ResizeObserver(resize).observe(cv);
 
+// ------------------------------------------------------------------ view modes
+// The engine's layers: fan = the 16 candidate plans; marks = rings on the people the plan avoids (numbers on
+// the nearest 4); sides = passing-side arcs ('all', or 'branch' for the nearest 4 only); zones = the CBF
+// zones, the robot positions each constraint rules out; tracks(+Near) = where those people are headed;
+// sense = the robot's sensing range, with the plaza beyond it dimmed.
+const MODES = {
+  plain: { fan: true, marks: false, sides: false, zones: false, tracks: false, sense: false },
+  robot: { fan: true, marks: true, sides: 'all', zones: true, tracks: true, tracksNear: true, sense: true },
+};
+function setMode(m) {
+  S.mode = m;
+  S.layers = Object.assign({ circles: false, ref: false, legend: false }, MODES[m]);
+  $$('[data-mode]').forEach(b => { const on = b.dataset.mode === m; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+}
+$$('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
 // ------------------------------------------------------------------ loop
 let lastT = performance.now();
 function frame(t) {
@@ -313,6 +367,7 @@ function frame(t) {
 
 window.PG = { S };   // handle for debugging from the console
 S.has3d = !!(window.PG3D && window.PG3D.init && window.PG3D.init($('view3d'), C.CASES));
+setMode('plain');
 setup();
 for (let i = 0; i < 40; i++) S.world.step(S.planner, S.cfg);   // open with the robot already moving
 resize();

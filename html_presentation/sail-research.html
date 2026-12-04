@@ -1839,6 +1839,70 @@ body:hover #navBtns{opacity:1;}
 .s09 .p9-addr .a{font-size:15px;color:var(--text-gray);}
 .s09 .p9-addr a.badge{text-decoration:none;font-size:15px;}
 
+
+/* ============ 00 live demo (slide 1): the two lab-day simulations, side by side ============ */
+.s00.s00-demo{padding:14px 24px 16px;}
+/* a slim title row right on top of the demos: what to do on the left, who we are on the right */
+.s00 .s00-head{display:flex;align-items:center;gap:12px;margin-bottom:8px;min-height:32px;}
+.s00 .s00-head .badge{padding:5px 12px;font-size:12.5px;}
+.s00 .s00-head h2{font-size:21px;margin:0;letter-spacing:-.01em;}
+.s00 .s00-who{margin-left:auto;display:flex;align-items:center;gap:9px;}
+.s00 .s00-who img{height:32px;width:auto;flex:none;}
+.s00 .s00-who b{display:block;font-size:13.5px;line-height:1.2;}
+.s00 .s00-who span{display:block;font-size:10.5px;color:var(--text-gray);white-space:nowrap;}
+/* the two demos take every pixel the title row and the lab band leave; their papers are inside the frames */
+.s00 .s00-grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);column-gap:14px;}
+.s00 .s00-frame{position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:16px;background:#dbe5ee;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.08);}
+.s00 .s00-frame iframe{position:absolute;left:0;top:0;border:0;display:block;transform-origin:0 0;}
+/* the lab band: one slim row, read at a glance — pictures, a bar chart, two projects, the homepage QR */
+.s00 .s00-lab{flex:none;height:118px;margin-top:10px;display:grid;grid-template-columns:430fr 360fr 330fr auto;align-items:stretch;
+  background:#fff;border-radius:16px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.06);overflow:hidden;}
+.s00 .lab-col{min-width:0;min-height:0;padding:8px 12px 9px;display:flex;flex-direction:column;gap:6px;}
+.s00 .lab-col+.lab-col{border-left:1px solid rgba(0,0,0,.07);}
+.s00 .lab-k{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--text-dark);white-space:nowrap;line-height:1.1;}
+.s00 .lab-k::before{content:"";flex:none;width:4px;height:12px;border-radius:2px;background:var(--grad-blue);}
+.s00 .lab-k span{margin-left:2px;font-size:10.5px;font-weight:600;color:var(--text-gray);}
+.s00 figure{margin:0;}
+/* research areas: three pictures, the name and a few keywords on each */
+.s00 .lab-areas{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+.s00 .lab-areas figure{position:relative;overflow:hidden;border-radius:9px;background:#0b1626;}
+.s00 .lab-areas img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.s00 .lab-areas figcaption{position:absolute;left:0;right:0;bottom:0;padding:16px 8px 5px;background:linear-gradient(transparent,rgba(6,12,22,.86));color:#fff;line-height:1.2;}
+.s00 .lab-areas b{display:block;font-size:13.5px;font-weight:800;letter-spacing:-.01em;}
+.s00 .lab-areas span{display:block;font-size:9.5px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* SCIE papers: the total, then one bar per year (value on top) and a hatched bar for those under review */
+.s00 .lab-pubs{flex:1;min-height:0;display:flex;gap:12px;}
+.s00 .lab-num{flex:none;width:64px;display:flex;flex-direction:column;justify-content:center;}
+.s00 .lab-num b{font-size:40px;line-height:.95;font-weight:800;letter-spacing:-.04em;background:var(--grad-blue);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.s00 .lab-num b small{font-size:14px;letter-spacing:0;margin-left:1px;}
+.s00 .lab-num span{margin-top:4px;font-size:11.5px;font-weight:700;line-height:1.2;}
+.s00 .lab-num em{margin-top:1px;font-style:normal;font-size:10px;color:var(--text-gray);}
+.s00 .lab-chart{flex:1;min-width:0;display:flex;flex-direction:column;}
+.s00 .lab-chart .plot{flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:8px;align-items:end;border-bottom:1px solid rgba(0,0,0,.2);}
+.s00 .lab-chart .col{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;}
+.s00 .lab-chart .col b{font-size:10.5px;font-weight:700;line-height:1;margin-bottom:3px;color:var(--text-dark);}
+.s00 .lab-chart .col i{display:block;width:100%;max-width:24px;height:calc(var(--v) * 5.4px);border-radius:4px 4px 0 0;background:var(--blue);}
+.s00 .lab-chart .col.zero b{color:var(--text-gray);font-weight:600;}
+.s00 .lab-chart .col.pend i{background:repeating-linear-gradient(135deg,rgba(0,113,227,.26) 0 2px,rgba(0,113,227,.06) 2px 5px);box-shadow:inset 0 0 0 1.5px rgba(0,113,227,.6);}
+.s00 .lab-chart .axis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:8px;margin-top:3px;}
+.s00 .lab-chart .axis span{text-align:center;font-size:9.5px;line-height:1;color:var(--text-gray);white-space:nowrap;}
+/* projects: an icon, the funder and years, what it is about */
+.s00 .lab-proj{flex:1;min-height:0;display:flex;align-items:center;gap:8px;padding:4px 9px;border-radius:10px;background:rgba(0,113,227,.06);}
+.s00 .lab-proj.ind{background:rgba(29,78,216,.07);}
+.s00 .lab-proj .ic{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--blue);color:#fff;}
+.s00 .lab-proj.ind .ic{background:#1d4ed8;}
+.s00 .lab-proj .ic svg{width:17px;height:17px;}
+.s00 .lab-proj>div{min-width:0;flex:1;}
+.s00 .lab-proj .who{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:var(--text-dark);white-space:nowrap;line-height:1.25;}
+.s00 .lab-proj .yr{font-size:9.5px;font-weight:600;color:var(--text-gray);}
+.s00 .lab-proj .here{margin-left:auto;padding:1px 7px;border-radius:980px;background:#ea580c;color:#fff;font-size:9.5px;font-weight:700;font-style:normal;}
+.s00 .lab-proj p{font-size:10.5px;line-height:1.3;color:var(--text-gray);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.s00 .lab-qr{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 12px;border-left:1px solid rgba(0,0,0,.07);text-decoration:none;color:var(--text-gray);}
+.s00 .lab-qr .qr{display:block;width:80px;height:80px;}
+.s00 .lab-qr .qr svg{display:block;width:100%;height:100%;}
+.s00 .lab-qr .qr:empty::after{content:"sail-knu.github.io/Home";display:flex;align-items:center;justify-content:center;height:100%;font-size:10px;text-align:center;color:var(--blue);}
+.s00 .lab-qr small{font-size:10.5px;font-weight:600;}
+html.on-demo #counter{visibility:hidden;}
 </style>
 <link rel="stylesheet" href="presentation_assets/deck-mobile.css">
 <script src="presentation_assets/deck-mobile.js"></script>
@@ -1847,6 +1911,69 @@ body:hover #navBtns{opacity:1;}
 
 <div id="viewport">
 <div id="stage">
+
+<!-- ================= 00 live demo ================= -->
+<section class="slide light s00 s00-demo">
+  <div class="s00-head reveal d1">
+    <span class="badge"><span class="dot"></span>실시간 시뮬레이션</span>
+    <h2>직접 움직여 보세요</h2>
+    <div class="s00-who">
+      <img src="../images/logos/sail.png" alt="SAIL · Safe Autonomy Intelligence Lab">
+      <div><b>안전 자율·지능 연구실</b><span>국립공주대학교 기계자동차공학부 · 이찬규 교수</span></div>
+    </div>
+  </div>
+  <!-- the papers behind each demo are shown inside its frame (the demos' "paper chip", on with ?slide);
+       the Samsung Heavy Industries project in the lab band below is the right-hand (COLREGs) demo -->
+
+  <div class="s00-grid reveal d2">
+    <div class="s00-frame" data-src="../playground/labday/mmmpc.html?slide" data-title="사람 많은 광장의 로봇 (MMMPC)"></div>
+    <div class="s00-frame" data-src="../playground/labday/colregs.html?slide" data-title="해상 교통 규칙을 지키는 선박 (COLREGs TC-CBF)"></div>
+  </div>
+  <!-- the lab at a glance, on this one screen: research areas (pictures), SCIE papers per year (bars),
+       projects, homepage QR. Same facts as the homepage; images in presentation_assets/lab. -->
+  <div class="s00-lab reveal d3">
+    <section class="lab-col">
+      <div class="lab-k">연구 분야<span>자율 이동체를 위한 기술 개발</span></div>
+      <div class="lab-areas">
+        <figure><img src="presentation_assets/lab/area-ai.jpg" alt="카메라 영상에서 물 영역을 학습으로 분할하는 모습"><figcaption><b>인공지능</b><span>모방학습 · LLM · 인식</span></figcaption></figure>
+        <figure><img src="presentation_assets/lab/area-plan.jpg" alt="여러 갈래의 후보 경로 중 안전한 길을 고르는 경로 계획"><figcaption><b>경로 계획</b><span>멀티모달 경로 · 충돌 회피</span></figcaption></figure>
+        <figure><img src="presentation_assets/lab/area-control.jpg" alt="운하를 자율운항하는 실제 선박을 위에서 본 모습"><figcaption><b>제어</b><span>MPC · 제어 장벽 함수</span></figcaption></figure>
+      </div>
+    </section>
+    <section class="lab-col">
+      <div class="lab-k">SCIE 저널 논문<span>연도별 게재 편수</span></div>
+      <div class="lab-pubs">
+        <div class="lab-num"><b>14<small>편</small></b><span>게재</span><em>주저자 6편</em></div>
+        <div class="lab-chart" role="img" aria-label="연도별 SCIE 저널 논문 게재 편수: 2022년 1편, 2023년 5편, 2024년 3편, 2025년 0편, 2026년 5편. 심사 중 9편.">
+          <div class="plot">
+            <div class="col" title="2022년 · 1편"><b>1</b><i style="--v:1"></i></div>
+            <div class="col" title="2023년 · 5편"><b>5</b><i style="--v:5"></i></div>
+            <div class="col" title="2024년 · 3편"><b>3</b><i style="--v:3"></i></div>
+            <div class="col zero" title="2025년 · 0편"><b>0</b><i style="--v:0"></i></div>
+            <div class="col" title="2026년 · 5편 (게재 승인)"><b>5</b><i style="--v:5"></i></div>
+            <div class="col pend" title="심사 중 · 9편"><b>+9</b><i style="--v:9"></i></div>
+          </div>
+          <div class="axis"><span>'22</span><span>'23</span><span>'24</span><span>'25</span><span>'26</span><span>심사 중</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="lab-col">
+      <div class="lab-k">연구 과제</div>
+      <div class="lab-proj">
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.5"/><path d="M9.6 9.2l1.7 1.7 3.2-3.4"/><path d="M8.6 13.6 7.4 21l4.6-2.4 4.6 2.4-1.2-7.4"/></svg></span>
+        <div><div class="who">한국연구재단 신진연구<span class="yr">2026–29</span><em class="here">▲ 왼쪽 위 시뮬레이션</em></div><p>멀티모달 경로 생성 및 제어</p></div>
+      </div>
+      <div class="lab-proj ind">
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15.5h18l-2.6 4.5H5.6z"/><path d="M6 15.5V11h8l2 4.5"/><path d="M9 11V6.5h3.5V11"/><path d="M2.5 21.5c1.6 0 1.6-.8 3.2-.8s1.6.8 3.2.8 1.6-.8 3.2-.8 1.6.8 3.2.8 1.6-.8 3.2-.8 1.6.8 3.2.8"/></svg></span>
+        <div><div class="who">삼성중공업 산학연구<span class="yr">2026</span><em class="here">▲ 오른쪽 위 시뮬레이션</em></div><p>충돌회피 경로 생성 및 제어</p></div>
+      </div>
+    </section>
+    <a class="lab-qr" href="https://sail-knu.github.io/Home/" target="_blank" rel="noopener" title="SAIL 홈페이지">
+      <span class="qr" id="s00Qr" aria-hidden="true"></span>
+      <small>SAIL 홈페이지</small>
+    </a>
+  </div>
+</section>
 
 <!-- ================= 01_opening.html ================= -->
 <section class="slide dark s01 s01-title">
@@ -1910,7 +2037,7 @@ body:hover #navBtns{opacity:1;}
       </ul>
     </div>
   </div>
-  <div class="slide-footer"><span>02</span></div>
+  <div class="slide-footer"><span>03</span></div>
 </section>
 
 <section class="slide light s01">
@@ -1963,7 +2090,7 @@ body:hover #navBtns{opacity:1;}
       </div>
     </article>
   </div>
-  <div class="slide-footer"><span>03</span></div>
+  <div class="slide-footer"><span>04</span></div>
 </section>
 
 <section class="slide white s01">
@@ -1994,7 +2121,7 @@ body:hover #navBtns{opacity:1;}
       <div class="st top"><div class="lvrow"><span class="lv">4단계</span><span class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div><p>완전 무인<br>자율운항</p></div>
     </div>
   </div>
-  <div class="slide-footer"><span>04</span></div>
+  <div class="slide-footer"><span>05</span></div>
 </section>
 
 <section class="slide light s01">
@@ -2026,7 +2153,7 @@ body:hover #navBtns{opacity:1;}
       </div>
     </div>
   </div>
-  <div class="slide-footer"><span>05</span></div>
+  <div class="slide-footer"><span>06</span></div>
 </section>
 
 <section class="slide white s01">
@@ -2062,7 +2189,7 @@ body:hover #navBtns{opacity:1;}
       <div><b>높은 성능</b><span>Great performance</span></div>
     </div>
   </div>
-  <div class="slide-footer"><span>06</span></div>
+  <div class="slide-footer"><span>07</span></div>
 </section>
 
 <section class="slide light s01">
@@ -2078,27 +2205,27 @@ body:hover #navBtns{opacity:1;}
       <span style="grid-column:4/7;">충돌회피 <small>Collision Avoidance</small></span>
     </div>
     <div class="s01-rm-row s01-rm-cards">
-      <a class="s01-rm-card reveal d3" href="#8" onclick="location.hash=this.hash;return false;" title="Research 01 · 좁은 수로 자율운항 연구로 이동">
+      <a class="s01-rm-card reveal d3" href="#9" onclick="location.hash=this.hash;return false;" title="Research 01 · 좁은 수로 자율운항 연구로 이동">
         <div class="th"><img src="sail_contents/01_opening/rm01.jpg" alt="포항 운하를 항해하는 자율운항 보트 항공 사진"></div>
         <div class="bd"><span class="n grad-blue-text">01</span><h3>좁은 수로 자율운항</h3><p>NMPC with Obstacle Avoidance Constraints</p><div class="vs"><span class="venue">TMECH · 2024</span></div></div>
       </a>
-      <a class="s01-rm-card reveal d3" href="#13" onclick="location.hash=this.hash;return false;" title="Research 02 · 인지 기반 MPC 연구로 이동">
+      <a class="s01-rm-card reveal d3" href="#14" onclick="location.hash=this.hash;return false;" title="Research 02 · 인지 기반 MPC 연구로 이동">
         <div class="th"><img src="sail_contents/01_opening/rm02.jpg" alt="카메라 영상에서 분할한 운하 수면 영역(파란색)"></div>
         <div class="bd"><span class="n grad-blue-text">02</span><h3>인지 기반 MPC</h3><p>Navigable Area Detection &amp; Perception-guided MPC</p><div class="vs"><span class="venue">RA-L · 2023</span></div></div>
       </a>
-      <a class="s01-rm-card reveal d4" href="#17" onclick="location.hash=this.hash;return false;" title="Research 03 · 자율 접안 연구로 이동">
+      <a class="s01-rm-card reveal d4" href="#18" onclick="location.hash=this.hash;return false;" title="Research 03 · 자율 접안 연구로 이동">
         <div class="th"><img src="sail_contents/01_opening/rm03.jpg" alt="Cascade Tube MPC가 바람 외란 아래 선석으로 진입하는 선박의 예측 궤적과 강건 불변 집합"></div>
         <div class="bd"><span class="n grad-blue-text">03</span><h3>자율 접안</h3><p>Cascade Tube-based MPC for Ship Berthing</p><div class="vs"><span class="venue">TCST · 2024</span></div></div>
       </a>
-      <a class="s01-rm-card reveal d4" href="#21" onclick="location.hash=this.hash;return false;" title="Research 04 · 효율적 충돌회피 연구로 이동">
+      <a class="s01-rm-card reveal d4" href="#22" onclick="location.hash=this.hash;return false;" title="Research 04 · 효율적 충돌회피 연구로 이동">
         <div class="th"><img src="sail_contents/01_opening/rm04.jpg" alt="TC-CBF 기반 MPC로 원형 금지 구역을 회피하는 무인선 실험 스냅숏"></div>
         <div class="bd"><span class="n grad-blue-text">04</span><h3>효율적 충돌회피</h3><p>Turning Circle-based CBF (<span class="nw">TC-CBF</span>)</p><div class="vs"><span class="venue">TCST · 2026</span></div></div>
       </a>
-      <a class="s01-rm-card reveal d5" href="#26" onclick="location.hash=this.hash;return false;" title="Research 05 · COLREGs 충돌회피 연구로 이동">
+      <a class="s01-rm-card reveal d5" href="#27" onclick="location.hash=this.hash;return false;" title="Research 05 · COLREGs 충돌회피 연구로 이동">
         <div class="th contain"><img src="sail_contents/01_opening/rm05.png" alt="COLREGs 조우 유형: 추월, 정면 조우, 횡단"></div>
         <div class="bd"><span class="n grad-blue-text">05</span><h3>COLREGs 충돌회피</h3><p>COLREGs-Compliant Avoidance with <span class="nw">TC-CBF</span></p><div class="vs"><span class="venue">Mechatronics · 2026</span></div></div>
       </a>
-      <a class="s01-rm-card reveal d5" href="#30" onclick="location.hash=this.hash;return false;" title="Research 06 · 멀티모달 궤적 계획 연구로 이동">
+      <a class="s01-rm-card reveal d5" href="#31" onclick="location.hash=this.hash;return false;" title="Research 06 · 멀티모달 궤적 계획 연구로 이동">
         <div class="th"><img src="sail_contents/01_opening/rm06.jpg" alt="16개 후보 회피 모드(회색) 가운데 최저 비용 모드(빨간색)를 선택하는 멀티모달 MPC"></div>
         <div class="bd"><span class="n grad-blue-text">06</span><h3>멀티모달 궤적 계획</h3><p>Multimodal <span class="nw">MPC-TCCBF</span> + Imitation Learning</p><div class="vs"><span class="venue purple">Under Revision</span><span class="venue gray">ICCAS 2026</span></div></div>
       </a>
@@ -2110,7 +2237,7 @@ body:hover #navBtns{opacity:1;}
       <span class="m4" style="grid-column:6/7;">Multimodal · 학습</span>
     </div>
   </div>
-  <div class="slide-footer"><span class="source-caption s01-hint"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5 12 8.2l-3.4.5 2 4.1-1.6.8-2-4.1-2.5 2.4z" fill="currentColor"/></svg>카드를 클릭하면 해당 연구로 이동</span><span>07</span></div>
+  <div class="slide-footer"><span class="source-caption s01-hint"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5 12 8.2l-3.4.5 2 4.1-1.6.8-2-4.1-2.5 2.4z" fill="currentColor"/></svg>카드를 클릭하면 해당 연구로 이동</span><span>08</span></div>
 </section>
 
 <!-- ================= 02_canal_nmpc.html ================= -->
@@ -2124,7 +2251,7 @@ body:hover #navBtns{opacity:1;}
     <p class="divider-ko reveal d3">평균 폭 15 m 포항 운하에서 운하 벽을 선분 기반 회피 제약으로 표현하고,<br>현장 데이터로 식별한 선박 모델 기반 NMPC로 크루즈 보트 자율운항 실증</p>
     <div class="divider-meta reveal d4"><span class="venue">IEEE/ASME TMECH · 2024</span><span class="authors"><b>Changyu Lee</b>, Dongha Chung, Jonghwi Kim, Jinwhan Kim*</span></div>
   </div>
-  <div class="slide-footer"><span>08</span></div>
+  <div class="slide-footer"><span>09</span></div>
 </section>
 
 <section class="slide white s02">
@@ -2179,7 +2306,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TMECH.2023.3312672" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee et al., IEEE/ASME TMECH, 2024</a></span>
-    <span>09</span>
+    <span>10</span>
   </div>
 </section>
 
@@ -2271,7 +2398,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TMECH.2023.3312672" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee et al., IEEE/ASME TMECH, 2024</a> · 검증 그래프는 논문 그림을 재작성</span>
-    <span>10</span>
+    <span>11</span>
   </div>
 </section>
 
@@ -2388,7 +2515,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TMECH.2023.3312672" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee et al., IEEE/ASME TMECH, 2024</a></span>
-    <span>11</span>
+    <span>12</span>
   </div>
 </section>
 
@@ -2484,7 +2611,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TMECH.2023.3312672" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee et al., IEEE/ASME TMECH, 2024</a> · 거리 그래프는 논문 그림을 재작성</span>
-    <span>12</span>
+    <span>13</span>
   </div>
 </section>
 
@@ -2503,7 +2630,7 @@ body:hover #navBtns{opacity:1;}
       <span class="authors">Jonghwi Kim**, <b>Changyu Lee**</b>, Dongha Chung, Jinwhan Kim* <span class="s03-eq">** 공동 제1저자</span></span>
     </div>
   </div>
-  <div class="slide-footer"><span>13</span></div>
+  <div class="slide-footer"><span>14</span></div>
 </section>
 
 <section class="slide white s03">
@@ -2571,7 +2698,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/LRA.2023.3291949" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Kim, Lee et al., IEEE RA-L, 2023</a> · DeepLabV3: <a href="https://arxiv.org/abs/1706.05587" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Chen et al., arXiv, 2017</a></span>
-    <span>14</span>
+    <span>15</span>
   </div>
 </section>
 
@@ -2617,7 +2744,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/LRA.2023.3291949" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Kim, Lee et al., IEEE RA-L, 2023</a> · DeepLabV3: <a href="https://arxiv.org/abs/1706.05587" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Chen et al., arXiv, 2017</a></span>
-    <span>15</span>
+    <span>16</span>
   </div>
 </section>
 
@@ -2662,7 +2789,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/LRA.2023.3291949" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Kim, Lee et al., IEEE RA-L, 2023</a></span>
-    <span>16</span>
+    <span>17</span>
   </div>
 </section>
 
@@ -2677,7 +2804,7 @@ body:hover #navBtns{opacity:1;}
     <p class="divider-ko reveal d3">속도가 크게 변하는 접안 기동에서도 바람 외란 속 안전 제약을 보장하는<br>Cascade Tube MPC — surge 속도 예측으로 sway-yaw tube를 계산</p>
     <div class="divider-meta reveal d4"><span class="venue">IEEE TCST · 2024</span><span class="authors"><b>Changyu Lee</b>, Quoc Van Tran, Jinwhan Kim*</span></div>
   </div>
-  <div class="slide-footer"><span>17</span></div>
+  <div class="slide-footer"><span>18</span></div>
 </section>
 
 <section class="slide white s04">
@@ -2772,7 +2899,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TCST.2024.3374152" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee et al., IEEE TCST, 2024</a> · 분리 모델: Shin et al., IEEE/ASME TMECH, 2017 · DP: Zheng et al., Ocean Eng., 2020 · 경로 추종: Lee et al., IFAC CAMS, 2022</span>
-    <span>18</span>
+    <span>19</span>
   </div>
 </section>
 
@@ -2882,7 +3009,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TCST.2024.3374152" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee, Tran &amp; Kim, Safety-Guaranteed Ship Berthing using Cascade Tube-based MPC, IEEE TCST, 2024</a></span>
-    <span>19</span>
+    <span>20</span>
   </div>
 </section>
 
@@ -2936,7 +3063,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TCST.2024.3374152" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee, Tran &amp; Kim, IEEE TCST, 2024</a></span>
-    <span>20</span>
+    <span>21</span>
   </div>
 </section>
 
@@ -2951,7 +3078,7 @@ body:hover #navBtns{opacity:1;}
     <p class="divider-ko reveal d3">차량–장애물 거리 대신 <b>좌·우 회전원–장애물 거리</b>로 CBF를 정의 — 선회 한계를 반영해<br>짧은 예측구간으로도 감속 없이 효율적으로 회피</p>
     <div class="divider-meta reveal d4"><span class="venue">IEEE TCST · 2026</span><span class="authors"><b>Changyu Lee</b>, Kiyong Park, Jinwhan Kim*</span></div>
   </div>
-  <div class="slide-footer"><span>21</span></div>
+  <div class="slide-footer"><span>22</span></div>
 </section>
 
 <section class="slide white s05">
@@ -2986,7 +3113,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.23919/ACC50511.2021.9483029" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Zeng et al., “Safety-critical MPC with discrete-time CBF”, ACC 2021</a></span>
-    <span>22</span>
+    <span>23</span>
   </div>
 </section>
 
@@ -3102,7 +3229,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TCST.2026.3692226" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee, Park &amp; Kim, IEEE TCST, 2026</a></span>
-    <span>23</span>
+    <span>24</span>
   </div>
 </section>
 
@@ -3136,7 +3263,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TCST.2026.3692226" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee, Park &amp; Kim, IEEE TCST, 2026</a> · 공정 비교를 위해 ED-CBF에는 exponential CBF 적용 (Nguyen &amp; Sreenath, ACC 2016)</span>
-    <span>24</span>
+    <span>25</span>
   </div>
 </section>
 
@@ -3183,7 +3310,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TCST.2026.3692226" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee, Park &amp; Kim, IEEE TCST, 2026</a> · <a href="https://arxiv.org/abs/2503.20280" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">arXiv:2503.20280</a></span>
-    <span>25</span>
+    <span>26</span>
   </div>
 </section>
 
@@ -3198,7 +3325,7 @@ body:hover #navBtns{opacity:1;}
     <p class="divider-ko reveal d3">교통선마다 COLREGs 조우 상황을 판단해 좌·우 회전원 CBF를 QP 안전 필터 제약으로 선택<br>MPC 수준의 규칙 준수 회피를 평균 약 0.1 ms 연산으로 구현</p>
     <div class="divider-meta reveal d4"><span class="venue">Mechatronics · 2026</span><span class="venue gray">IFAC World Congress 2026 발표</span><span class="authors"><b>Changyu Lee</b>, Jinwook Park, Jinwhan Kim*</span></div>
   </div>
-  <div class="slide-footer"><span>26</span></div>
+  <div class="slide-footer"><span>27</span></div>
 </section>
 
 <section class="slide white s06">
@@ -3260,7 +3387,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: Yu et al., <i>IJNAOE</i>, 2024 (VO) · Tsolakis et al., <i>IEEE T-ITS</i>, 2024 (MPC) · Ames et al., ECC, 2019 (CBF-QP)</span>
-    <span>27</span>
+    <span>28</span>
   </div>
 </section>
 
@@ -3356,7 +3483,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1016/j.mechatronics.2026.103495" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee, Park &amp; Kim, <i>Mechatronics</i>, 2026</a> · <a href="https://arxiv.org/abs/2504.19247" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">arXiv:2504.19247</a></span>
-    <span>28</span>
+    <span>29</span>
   </div>
 </section>
 
@@ -3384,7 +3511,7 @@ body:hover #navBtns{opacity:1;}
   <p class="res-note reveal d6">굵은 값이 더 우수 · 평균 CTE(경로 횡방향 오차)는 제안 방법이 MPC보다 13–16% 큼 · ** 가속도·선회율 절댓값의 누적합</p>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1016/j.mechatronics.2026.103495" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee, Park &amp; Kim, <i>Mechatronics</i>, 2026</a> · * Intel i5-14600KF 3.50 GHz, 32 GB RAM, MATLAB + OSQP</span>
-    <span>29</span>
+    <span>30</span>
   </div>
 </section>
 
@@ -3408,7 +3535,7 @@ body:hover #navBtns{opacity:1;}
       <span class="s07-next-t"><b>SideNet</b> — Imitation Learning of Avoidance Modes for Computationally Efficient Multimodal MPC</span>
     </div>
   </div>
-  <div class="slide-footer"><span>30</span></div>
+  <div class="slide-footer"><span>31</span></div>
 </section>
 
 <section class="slide white s07">
@@ -3476,7 +3603,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://doi.org/10.1109/TRO.2024.3475047" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">de Groot et al., <i>IEEE T-RO</i> 41, 110-126, 2025</a> · <a href="https://doi.org/10.23919/ACC50511.2021.9483029" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Zeng et al., ACC 2021, 3882-3889</a></span>
-    <span>31</span>
+    <span>32</span>
   </div>
 <script>
 // 지역 최적해 애니메이션 (slide 2): local_minima.png 에서 디지타이즈한 실제 궤적(0.1 s 간격)과
@@ -3580,7 +3707,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Multimodal-Trajectory-Planning-for-Surface-Vehicles/" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee, “Multimodal Trajectory Planning for Surface Vehicles using Turning Circle-based Control Barrier Function”, Under Revision</a></span>
-    <span>32</span>
+    <span>33</span>
   </div>
 </section>
 
@@ -3646,7 +3773,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: 이찬규, 한국해양공학회 2026 추계학술대회 발표 · 연산 시간: Intel Core Ultra 7 270K Plus, acados + HPIPM, 50회 평균</span>
-    <span>33</span>
+    <span>34</span>
   </div>
 </section>
 
@@ -3685,7 +3812,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Imitation-Learning-of-Avoidance-Modes-for-Computationally-Efficient-MM-MPC/" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">Lee, Lee &amp; Yoon, “Imitation Learning of Avoidance Modes for Computationally Efficient Multimodal Model Predictive Control”, Under Review.</a></span>
-    <span>34</span>
+    <span>35</span>
   </div>
 </section>
 
@@ -3763,7 +3890,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Home/" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">SAIL 홈페이지 · Research &amp; Publications</a> (2026.09 기준)</span>
-    <span>35</span>
+    <span>36</span>
   </div>
 </section>
 
@@ -3800,12 +3927,12 @@ body:hover #navBtns{opacity:1;}
     <div class="ongo-item">
       <span class="n8">1</span><h3>회피 모드 모사학습 기반 멀티모달 MPC</h3>
       <p>신경망이 회피 방향을 골라 MPC 연산 경량화</p>
-      <div class="ref"><a href="#30" style="color:inherit;text-decoration:none;">→ Research 06</a> <span class="venue gray">NVIDIA · Huawei 협업</span></div>
+      <div class="ref"><a href="#31" style="color:inherit;text-decoration:none;">→ Research 06</a> <span class="venue gray">NVIDIA · Huawei 협업</span></div>
     </div>
     <div class="ongo-item">
       <span class="n8">2</span><h3>회전원 CBF 기반 선박 다중모드 궤적 계획</h3>
       <p>추종·회피·접안 후보 궤적 중 안전한 모드 선택</p>
-      <div class="ref"><a href="#30" style="color:inherit;text-decoration:none;">→ Research 06</a> <span class="venue">ICCAS 2026</span></div>
+      <div class="ref"><a href="#31" style="color:inherit;text-decoration:none;">→ Research 06</a> <span class="venue">ICCAS 2026</span></div>
     </div>
     <div class="ongo-item">
       <span class="n8">3</span><h3>MARQA · 자율운항 협상을 위한 언어모델 질의응답</h3>
@@ -3815,7 +3942,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Home/sail-intro.html" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">SAIL 연구실 소개 · 현재 진행 중인 연구 및 과제</a></span>
-    <span>36</span>
+    <span>37</span>
   </div>
 </section>
 
@@ -3870,7 +3997,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Home/sail-intro.html" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">SAIL 연구실 소개 · 향후 계획 · 학회 참가 계획</a></span>
-    <span>37</span>
+    <span>38</span>
   </div>
 </section>
 
@@ -3897,16 +4024,16 @@ body:hover #navBtns{opacity:1;}
   <div class="past">
     <div class="pp reveal d5">
       <img src="sail_contents/08_lab_now/cruise_boat.jpg" alt="포항 운하를 항해하는 자율운항 실험용 크루즈 보트">
-      <div><a class="rs" href="#8">→ Research 01 · 좁은 수로 자율운항</a><h3>크루즈 보트 · 포항 운하</h3><p>7.9 m × 2.6 m · 2,100 kg · 150 hp 선외기<br>LiDAR 3기 · GPS · AHRS</p></div>
+      <div><a class="rs" href="#9">→ Research 01 · 좁은 수로 자율운항</a><h3>크루즈 보트 · 포항 운하</h3><p>7.9 m × 2.6 m · 2,100 kg · 150 hp 선외기<br>LiDAR 3기 · GPS · AHRS</p></div>
     </div>
     <div class="pp reveal d6">
       <img src="sail_contents/08_lab_now/heron.jpg" alt="수면 위의 Clearpath Heron 쌍동형 무인수상정">
-      <div><a class="rs" href="#21">→ Research 04 · 효율적 충돌회피</a><h3>Clearpath Heron ASV</h3><p>차동 추력 쌍동형 ASV<br>KAIST 연못 충돌회피 실험</p></div>
+      <div><a class="rs" href="#22">→ Research 04 · 효율적 충돌회피</a><h3>Clearpath Heron ASV</h3><p>차동 추력 쌍동형 ASV<br>KAIST 연못 충돌회피 실험</p></div>
     </div>
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Home/sail-intro.html" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">SAIL 연구실 소개 · Equipment</a> · 필드 플랫폼: Lee et al., IEEE/ASME TMECH 2024 · IEEE TCST 2026</span>
-    <span>38</span>
+    <span>39</span>
   </div>
 </section>
 
@@ -4010,7 +4137,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Home/sail-intro.html" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">SAIL 연구실 소개 · 연구실 인원 / Collaborators</a></span>
-    <span>39</span>
+    <span>40</span>
   </div>
 </section>
 
@@ -4063,7 +4190,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Home/" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">SAIL 홈페이지 Publications (2026.09.18 기준, 채택 포함)</a></span>
-    <span>40</span>
+    <span>41</span>
   </div>
 </section>
 
@@ -4116,7 +4243,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Home/" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">SAIL 홈페이지 News (2025.09 – 2026.09)</a></span>
-    <span>41</span>
+    <span>42</span>
   </div>
 </section>
 
@@ -4159,7 +4286,7 @@ body:hover #navBtns{opacity:1;}
   </div>
   <div class="slide-footer">
     <span class="source-caption">출처: <a href="https://sail-knu.github.io/Home/sail-intro.html" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none;">SAIL 연구실 소개 · Support</a> · 사진: SAIL Gallery</span>
-    <span>42</span>
+    <span>43</span>
   </div>
 </section>
 
@@ -4184,7 +4311,7 @@ body:hover #navBtns{opacity:1;}
       <a class="badge" href="https://sail-knu.github.io/Home/" target="_blank" rel="noopener"><span class="dot"></span>sail-knu.github.io/Home</a>
     </div>
   </div>
-  <div class="slide-footer"><span>43</span></div>
+  <div class="slide-footer"><span>44</span></div>
 </section>
 
 </div><!-- /stage -->
@@ -4309,6 +4436,78 @@ document.querySelectorAll('.replay,.bg-scene').forEach(el=>{
     });
   });
 });
+</script>
+<script>
+// slide 1: the two lab-day simulations (../playground/labday) run live, only while their slide is shown.
+// Each demo is drawn at least 1000 px wide and scaled down, so a half-slide frame keeps its desktop layout.
+(function(){
+  const slide=document.querySelector('.s00-demo');
+  if(!slide)return;
+  const MIN_W=1000,frames=[...slide.querySelectorAll('.s00-frame')];
+  let off=0;
+  function fit(){
+    frames.forEach(fr=>{
+      const f=fr.querySelector('iframe');if(!f)return;
+      const w=fr.clientWidth,h=fr.clientHeight,s=Math.min(1,w/MIN_W);
+      f.style.width=(w/s)+'px';f.style.height=(h/s)+'px';f.style.transform=s<1?'scale('+s+')':'';
+    });
+  }
+  // after a click inside a demo the keyboard belongs to it: hand the slide keys back to the deck
+  const NAV=new Set(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown',' ','PageUp','PageDown','Home','End','f','F']);
+  function forwardKeys(f){
+    try{
+      f.contentWindow.addEventListener('keydown',e=>{
+        const t=e.target,tag=t&&t.tagName;
+        if(!NAV.has(e.key)||tag==='TEXTAREA'||tag==='SELECT'||(tag==='INPUT'&&t.type!=='range')||(e.key===' '&&tag==='BUTTON'))return;
+        e.preventDefault();
+        document.dispatchEvent(new KeyboardEvent('keydown',{key:e.key,bubbles:true,cancelable:true}));
+      });
+    }catch(err){}  // opened from a local file the demo may count as another origin: keys then stay in it
+  }
+  function load(){
+    clearTimeout(off);
+    frames.forEach(fr=>{
+      if(fr.querySelector('iframe'))return;
+      const f=document.createElement('iframe');
+      f.src=fr.dataset.src;f.title=fr.dataset.title;f.setAttribute('allow','fullscreen');
+      f.addEventListener('load',()=>forwardKeys(f));
+      fr.appendChild(f);
+    });
+    fit();
+  }
+  // stop both simulations (and free the GPU) once the slide has faded out
+  function unload(){
+    clearTimeout(off);
+    off=setTimeout(()=>frames.forEach(fr=>{const f=fr.querySelector('iframe');if(f)f.remove();}),700);
+  }
+  // QR code to the lab homepage in the lab band, drawn once when the slide is first shown
+  // (qrcode-generator from cdnjs; without it the band shows the address instead)
+  let qrAsked=false;
+  function drawQr(){
+    if(qrAsked)return;qrAsked=true;
+    const host=document.getElementById('s00Qr');if(!host)return;
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.async=true;
+    s.onload=()=>{
+      if(typeof window.qrcode!=='function')return;
+      const q=window.qrcode(0,'M');q.addData('https://sail-knu.github.io/Home/');q.make();
+      const n=q.getModuleCount(),m=1;let d='';
+      for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+m)+' '+(r+m)+'h1v1h-1z';
+      host.innerHTML='<svg viewBox="0 0 '+(n+2*m)+' '+(n+2*m)+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="'+d+'" fill="#1d1d1f"/></svg>';
+    };
+    document.head.appendChild(s);
+  }
+  // the slide counter ("1 / 44") stays hidden while this slide is shown
+  function sync(){
+    const on=slide.classList.contains('active');
+    document.documentElement.classList.toggle('on-demo',on);
+    if(on)drawQr();
+    on?load():unload();
+  }
+  new MutationObserver(sync).observe(slide,{attributes:true,attributeFilter:['class']});
+  new ResizeObserver(fit).observe(slide);
+  if(slide.classList.contains('active'))sync();
+})();
 </script>
 </body>
 </html>
