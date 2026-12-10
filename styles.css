@@ -3130,6 +3130,24 @@ html[data-theme="dark"] .demo-app {
   aspect-ratio: 5 / 7;
 }
 
+/* one event with a wide photo (2 cols) and an upright one (1 col) on one row: the upright photo
+   sets the row height (3:4) and the wide one fills it */
+.gallery-grid > .gallery-slot.is-wide {
+  grid-column: span 2;
+  position: relative;
+  aspect-ratio: auto;
+  align-self: stretch;
+}
+
+.gallery-grid > .gallery-slot.is-wide .gallery-link {
+  position: absolute;
+  inset: 0;
+}
+
+.gallery-slot.is-portrait {
+  aspect-ratio: 3 / 4;
+}
+
 /* two events side by side on one 3-column row: a wide photo (2 cols) + a poster (1 col).
    subgrid lines up the titles and the photos; the poster sets the row height */
 .gallery-pair {
@@ -3405,6 +3423,7 @@ html[data-theme="dark"] .footer-sail-mark {
   .gallery-pair > .gallery-group + .gallery-group { margin-top: 36px; }
   .gallery-pair .gallery-wide .gallery-slot { aspect-ratio: 4 / 3; height: auto; }
   .gallery-grid:has(> :only-child) .gallery-slot { grid-column: auto; }
+  .gallery-grid > .gallery-slot.is-wide { grid-column: auto; aspect-ratio: 4 / 3; align-self: auto; }
   .bento-item:has(> .bento-media) { grid-template-columns: 1fr; }
   .bento-item:has(> .bento-media) > .bento-content { grid-row: 2; }
   .bento-media { grid-column: 1; grid-row: 1; aspect-ratio: 2 / 1; margin: 14px 14px 0; }
