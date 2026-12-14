@@ -45,7 +45,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Roboto:wght@300;400;500;700;900&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=20261103a">
+    <link rel="stylesheet" href="styles.css?v=20261214b">
 </head>
 
 <body>
@@ -201,7 +201,7 @@
             </h2>
             <p class="kor-subtitle fw-500" data-i18n="hero_subtitle">국립공주대학교 기계자동차공학부</p>
 
-            <div class="recruitment-banner my-40">
+            <div class="recruitment-banner">
                 <div class="banner-content">
                     <div class="banner-content-header">
                         <span class="status-flag">Recruiting</span>
@@ -212,19 +212,27 @@
                     </a>
                 </div>
             </div>
-            <button type="button" class="scroll-indicator" id="explore-next" aria-label="Explore latest news">
-                <div class="scroll-chevron" aria-hidden="true">
-                    <svg class="icon"><use href="#i-chevron"></use></svg>
-                </div>
-                <p>Explore</p>
-            </button>
+            <nav class="overview-links" aria-label="페이지 내 이동" data-i18n-aria="overview_nav">
+                <button type="button" aria-controls="home-news">
+                    <span data-i18n="overview_news">최근 소식</span>
+                    <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg>
+                </button>
+                <button type="button" aria-controls="research-overview">
+                    <span data-i18n="overview_research">연구 분야</span>
+                    <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg>
+                </button>
+                <button type="button" aria-controls="lab-overview">
+                    <span data-i18n="overview_lab">연구실 소개</span>
+                    <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg>
+                </button>
+            </nav>
         </section>
 
-        <section id="home-news" class="section pt-50">
+        <section id="home-news" class="section">
             <div class="section-container">
                 <div class="section-header home-news-header">
                     <div>
-                        <h2 class="section-title">News</h2>
+                        <h2 class="section-title" tabindex="-1">News</h2>
                         <div class="underline"></div>
                     </div>
                     <a href="#news" class="home-news-more" data-i18n="news_view_all">전체 보기</a>
@@ -233,11 +241,11 @@
             </div>
         </section>
 
-        <section id="research-overview" class="section pt-50">
+        <section id="research-overview" class="section">
             <div class="section-container">
                 <div class="section-header home-news-header">
                     <div>
-                        <h2 class="section-title">Research Overview</h2>
+                        <h2 class="section-title" tabindex="-1">Research Overview</h2>
                         <div class="underline"></div>
                     </div>
                     <div class="home-news-links">
@@ -259,7 +267,17 @@
                             <li>Reachability analysis</li>
                             <li>Safety-critical planning</li>
                         </ul>
-                        <button type="button" class="research-more" aria-expanded="false"><span class="when-closed" data-i18n="videos_open">영상 보기</span><span class="when-open" data-i18n="videos_close">영상 닫기</span> <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
+                        <button type="button" class="research-more" aria-controls="overview-safe" aria-expanded="false"><span class="when-closed" data-i18n="videos_open">영상 보기</span><span class="when-open" data-i18n="videos_close">영상 닫기</span> <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
+                    </div>
+                    <div class="overview-videos" id="overview-safe" data-core="safe" hidden>
+                        <div class="video-stack">
+                            <div class="video-embed">
+                                <iframe src="https://www.youtube-nocookie.com/embed/nMzKQgqXK3o" title="Safety-Guaranteed Ship Berthing using Cascade Tube-based MPC" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                            </div>
+                            <div class="video-embed">
+                                <iframe src="https://www.youtube-nocookie.com/embed/t__N0BX2tBQ" title="CBF-based COLREGs-compliant collision avoidance, multi vessels" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                            </div>
+                        </div>
                     </div>
                     <div class="research-card cursor-pointer" data-core="predict">
                         <div class="research-top">
@@ -275,7 +293,17 @@
                             <li>MPPI / sampling-based planning</li>
                             <li>Data-driven modeling</li>
                         </ul>
-                        <button type="button" class="research-more" aria-expanded="false"><span class="when-closed" data-i18n="videos_open">영상 보기</span><span class="when-open" data-i18n="videos_close">영상 닫기</span> <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
+                        <button type="button" class="research-more" aria-controls="overview-predict" aria-expanded="false"><span class="when-closed" data-i18n="videos_open">영상 보기</span><span class="when-open" data-i18n="videos_close">영상 닫기</span> <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
+                    </div>
+                    <div class="overview-videos" id="overview-predict" data-core="predict" hidden>
+                        <div class="video-stack">
+                            <div class="video-embed">
+                                <iframe src="https://www.youtube-nocookie.com/embed/NskstBwB5Mk" title="Multimodal Trajectory Planning - Unicycle" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                            </div>
+                            <div class="video-embed">
+                                <iframe src="https://www.youtube-nocookie.com/embed/p2MESqGvOSE" title="NMPC autonomous navigation in a canal environment" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                            </div>
+                        </div>
                     </div>
                     <div class="research-card cursor-pointer" data-core="mobility">
                         <div class="research-top">
@@ -290,91 +318,73 @@
                             <li>Mobile robots</li>
                             <li>Field experiments</li>
                         </ul>
-                        <button type="button" class="research-more" aria-expanded="false"><span class="when-closed" data-i18n="videos_open">영상 보기</span><span class="when-open" data-i18n="videos_close">영상 닫기</span> <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
+                        <button type="button" class="research-more" aria-controls="overview-mobility" aria-expanded="false"><span class="when-closed" data-i18n="videos_open">영상 보기</span><span class="when-open" data-i18n="videos_close">영상 닫기</span> <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
                     </div>
-                </div>
-                <div class="overview-videos" data-core="safe" hidden>
-                    <div class="video-stack">
-                        <div class="video-embed">
-                            <iframe src="https://www.youtube-nocookie.com/embed/nMzKQgqXK3o" title="Safety-Guaranteed Ship Berthing using Cascade Tube-based MPC" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
-                        </div>
-                        <div class="video-embed">
-                            <iframe src="https://www.youtube-nocookie.com/embed/t__N0BX2tBQ" title="CBF-based COLREGs-compliant collision avoidance, multi vessels" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
-                        </div>
-                    </div>
-                </div>
-                <div class="overview-videos" data-core="predict" hidden>
-                    <div class="video-stack">
-                        <div class="video-embed">
-                            <iframe src="https://www.youtube-nocookie.com/embed/NskstBwB5Mk" title="Multimodal Trajectory Planning - Unicycle" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
-                        </div>
-                        <div class="video-embed">
-                            <iframe src="https://www.youtube-nocookie.com/embed/p2MESqGvOSE" title="NMPC autonomous navigation in a canal environment" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                    <div class="overview-videos" id="overview-mobility" data-core="mobility" hidden>
+                        <div class="video-stack">
+                            <div class="video-embed">
+                                <iframe src="https://www.youtube-nocookie.com/embed/vTFZQQuFJvI" title="Navigable Area Detection and Perception-guided MPC" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                            </div>
+                            <div class="video-embed">
+                                <iframe src="https://www.youtube-nocookie.com/embed/rMhYUBd4eCY" title="Mobile Robot MPC — Human Avoidance Control" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="overview-videos" data-core="mobility" hidden>
-                    <div class="video-stack">
-                        <div class="video-embed">
-                            <iframe src="https://www.youtube-nocookie.com/embed/vTFZQQuFJvI" title="Navigable Area Detection and Perception-guided MPC" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                <div class="playground-strip">
+                    <a class="playground-feature" href="playground/mmmpc.html" target="_blank" rel="noopener">
+                        <div class="playground-feature-media">
+                            <video src="images/research/cards/playground-demo.mp4" poster="images/research/cards/playground-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
                         </div>
-                        <div class="video-embed">
-                            <iframe src="https://www.youtube-nocookie.com/embed/rMhYUBd4eCY" title="Mobile Robot MPC — Human Avoidance Control" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                        <div class="playground-feature-body">
+                            <span class="playground-tag" data-i18n="pg_tag">논문 연계 인터랙티브 시뮬레이터</span>
+                            <h3>MMMPC Playground</h3>
+                            <div class="playground-paper">
+                                <p class="pub-title">Multimodal Trajectory Planning for Surface Vehicles using Turning Circle-based Control Barrier Function</p>
+                                <p class="pub-authors"><strong>Changyu Lee*</strong></p>
+                                <p class="pub-venue"><span class="pub-status revision">Under Revision.</span></p>
+                            </div>
+                            <span class="btn btn-primary lecture-sim-btn playground-open" data-i18n="pg_open">플레이그라운드 열기</span>
                         </div>
-                    </div>
+                    </a>
+                    <a class="playground-feature" href="playground/tccbf.html" target="_blank" rel="noopener">
+                        <div class="playground-feature-media">
+                            <video src="images/research/cards/tccbf-playground-demo.mp4" poster="images/research/cards/tccbf-playground-demo.jpg" style="object-position: 28% 50%" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
+                        </div>
+                        <div class="playground-feature-body">
+                            <span class="playground-tag" data-i18n="pg_tag">논문 연계 인터랙티브 시뮬레이터</span>
+                            <h3>TC-CBF Playground</h3>
+                            <div class="playground-paper">
+                                <p class="pub-title">Turning Circle-based Control Barrier Function for Efficient Collision Avoidance of Nonholonomic Vehicles</p>
+                                <p class="pub-authors"><strong>Changyu Lee</strong>, Kiyong Park, Jinwhan Kim*</p>
+                                <p class="pub-venue">Accepted, <em>IEEE Transactions on Control Systems Technology</em> <span class="jcr-pill">TCST</span>, 2026.</p>
+                            </div>
+                            <span class="btn btn-primary lecture-sim-btn playground-open" data-i18n="pg_open">플레이그라운드 열기</span>
+                        </div>
+                    </a>
+                    <a class="playground-feature" href="playground/colregs/index.html" target="_blank" rel="noopener">
+                        <div class="playground-feature-media">
+                            <video src="images/research/cards/colregs-playground-demo.mp4" poster="images/research/cards/colregs-playground-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
+                        </div>
+                        <div class="playground-feature-body">
+                            <span class="playground-tag" data-i18n="pg_tag">논문 연계 인터랙티브 시뮬레이터</span>
+                            <h3>COLREGs TC-CBF Playground</h3>
+                            <div class="playground-paper">
+                                <p class="pub-title">Efficient COLREGs-Compliant Collision Avoidance using Turning Circle-based Control Barrier Function</p>
+                                <p class="pub-authors"><strong>Changyu Lee</strong>, Jinwook Park, Jinwhan Kim*</p>
+                                <p class="pub-venue">Accepted, <em>Mechatronics</em> <span class="jcr-pill">MECH</span>, 2026. (IFAC World Congress <span class="jcr-pill">IFAC WC</span> 2026)</p>
+                            </div>
+                            <span class="btn btn-primary lecture-sim-btn playground-open" data-i18n="pg_open">플레이그라운드 열기</span>
+                        </div>
+                    </a>
                 </div>
-                <a class="playground-feature" href="playground/mmmpc.html" target="_blank" rel="noopener">
-                    <div class="playground-feature-media">
-                        <video src="images/research/cards/playground-demo.mp4" poster="images/research/cards/playground-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
-                    </div>
-                    <div class="playground-feature-body">
-                        <span class="playground-tag" data-i18n="pg_tag">논문 연계 인터랙티브 시뮬레이터</span>
-                        <h3>MMMPC Playground</h3>
-                        <div class="playground-paper">
-                            <p class="pub-title">Multimodal Trajectory Planning for Surface Vehicles using Turning Circle-based Control Barrier Function</p>
-                            <p class="pub-authors"><strong>Changyu Lee*</strong></p>
-                            <p class="pub-venue"><span class="pub-status revision">Under Revision.</span></p>
-                        </div>
-                        <span class="btn btn-primary lecture-sim-btn playground-open" data-i18n="pg_open">플레이그라운드 열기</span>
-                    </div>
-                </a>
-                <a class="playground-feature" href="playground/tccbf.html" target="_blank" rel="noopener">
-                    <div class="playground-feature-media">
-                        <video src="images/research/cards/tccbf-playground-demo.mp4" poster="images/research/cards/tccbf-playground-demo.jpg" style="object-position: 28% 50%" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
-                    </div>
-                    <div class="playground-feature-body">
-                        <span class="playground-tag" data-i18n="pg_tag">논문 연계 인터랙티브 시뮬레이터</span>
-                        <h3>TC-CBF Playground</h3>
-                        <div class="playground-paper">
-                            <p class="pub-title">Turning Circle-based Control Barrier Function for Efficient Collision Avoidance of Nonholonomic Vehicles</p>
-                            <p class="pub-authors"><strong>Changyu Lee</strong>, Kiyong Park, Jinwhan Kim*</p>
-                            <p class="pub-venue">Accepted, <em>IEEE Transactions on Control Systems Technology</em> <span class="jcr-pill">TCST</span>, 2026.</p>
-                        </div>
-                        <span class="btn btn-primary lecture-sim-btn playground-open" data-i18n="pg_open">플레이그라운드 열기</span>
-                    </div>
-                </a>
-                <a class="playground-feature" href="playground/colregs/index.html" target="_blank" rel="noopener">
-                    <div class="playground-feature-media">
-                        <video src="images/research/cards/colregs-playground-demo.mp4" poster="images/research/cards/colregs-playground-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
-                    </div>
-                    <div class="playground-feature-body">
-                        <span class="playground-tag" data-i18n="pg_tag">논문 연계 인터랙티브 시뮬레이터</span>
-                        <h3>COLREGs TC-CBF Playground</h3>
-                        <div class="playground-paper">
-                            <p class="pub-title">Efficient COLREGs-Compliant Collision Avoidance using Turning Circle-based Control Barrier Function</p>
-                            <p class="pub-authors"><strong>Changyu Lee</strong>, Jinwook Park, Jinwhan Kim*</p>
-                            <p class="pub-venue">Accepted, <em>Mechatronics</em> <span class="jcr-pill">MECH</span>, 2026. (IFAC World Congress <span class="jcr-pill">IFAC WC</span> 2026)</p>
-                        </div>
-                        <span class="btn btn-primary lecture-sim-btn playground-open" data-i18n="pg_open">플레이그라운드 열기</span>
-                    </div>
-                </a>
             </div>
         </section>
 
         <section id="lab-overview" class="section">
             <div class="section-container">
                 <div class="section-header">
-                    <h2 class="section-title">Lab Overview</h2>
+                    <h2 class="section-title" tabindex="-1">Lab Overview</h2>
                     <div class="underline"></div>
                 </div>
                 <div class="overview-copy" data-i18n="lab_overview">
@@ -2492,7 +2502,7 @@
         </div>
     </section>
 
-    <script src="script.js?v=20261030b" defer></script>
+    <script src="script.js?v=20261214b" defer></script>
     <script
       color="0,113,227"
       opacity="0.32"
@@ -2505,6 +2515,10 @@
         "univ_name": `Kongju National University`,
         "hero_subtitle": `Department of Mechanical & Automotive Engineering, KNU`,
         "banner_title": `Now recruiting undergraduate and graduate students`,
+        "overview_nav": `On this page`,
+        "overview_news": `News`,
+        "overview_research": `Research`,
+        "overview_lab": `About the lab`,
         "lab_overview": `<p><strong>SAIL</strong> (Safe Autonomy &amp; Intelligence Lab) researches planning and control algorithms that enable autonomous surface vehicles and mobile robots to operate in complex environments <strong>with formal safety guarantees</strong>. We design controllers with provable safety and validate them on real robotic systems.</p><p>Our core methodologies include <strong>model predictive control (MPC)</strong>, <strong>control barrier functions (CBFs)</strong>, <strong>reachability analysis</strong>, and learning / data-driven modeling. We verify our algorithms through indoor and outdoor experiments in autonomous navigation, collision avoidance, and robot control.</p>`,
         "do_block": `<h3><svg class="icon" aria-hidden="true"><use href="#i-scope"></use></svg> Research Focus</h3><ul class="custom-bullet-list"><li>Safe trajectory planning and control</li><li>Collision avoidance with MPC, CBFs, and reachability</li><li>Learning-based dynamics modeling and control</li><li>Field tests and international publications</li></ul>`,
         "career_block": `<h3><svg class="icon" aria-hidden="true"><use href="#i-helm"></use></svg> Prospective Students</h3><ul class="custom-bullet-list"><li>Undergraduates and graduate students interested in control, robotics, and autonomy</li><li>Students who want to apply mathematics and dynamics to physical systems</li><li>Students interested in hands-on implementation with Python, C++, or MATLAB</li></ul>`,

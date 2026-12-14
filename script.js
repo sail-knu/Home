@@ -54,8 +54,14 @@
     navbar.classList.toggle("scrolled", window.scrollY > 50);
   });
 
-  document.getElementById("explore-next")?.addEventListener("click", () => {
-    document.getElementById("home-news")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.querySelectorAll("#home .overview-links button").forEach((button) => {
+    button.addEventListener("click", () => {
+      const section = document.getElementById(button.getAttribute("aria-controls"));
+      const heading = section.querySelector(".section-title");
+      heading.focus({ preventScroll: true });
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      heading.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
+    });
   });
 
   (function fillHomeNews() {
@@ -115,6 +121,11 @@
     });
 
     const wasHidden = targetSection.classList.contains("hidden-page");
+    if (parsed.page !== "#home") {
+      // Return any playing Overview videos to their thumbnails before leaving.
+      const openPanel = document.querySelector("#home .overview-videos:not([hidden])");
+      if (openPanel) initYoutubeLite(openPanel);
+    }
     pageSections.forEach((section) => section.classList.add("hidden-page"));
     targetSection.classList.remove("hidden-page");
 
@@ -202,6 +213,7 @@
     const core = document.querySelector(".research-grid .research-card.selected")?.dataset.core;
     document.querySelectorAll(".overview-videos").forEach((el) => {
       el.hidden = el.dataset.core !== core;
+      if (el.hidden) initYoutubeLite(el);
     });
     document.querySelectorAll(".research-grid .research-card").forEach((card) => {
       card.querySelector(".research-more")?.setAttribute("aria-expanded", card.dataset.core === core ? "true" : "false");
@@ -1195,8 +1207,8 @@
     apply();
   }
 
-  function initYoutubeLite() {
-    document.querySelectorAll(".video-embed iframe[src*='youtube']").forEach((iframe) => {
+  function initYoutubeLite(root = document) {
+    root.querySelectorAll(".video-embed iframe[src*='youtube']").forEach((iframe) => {
       const id = youtubeIdFromSrc(iframe.src);
       const box = iframe.closest(".video-embed");
       if (!id || !box) return;
