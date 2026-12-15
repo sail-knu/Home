@@ -45,7 +45,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Roboto:wght@300;400;500;700;900&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=20261214b">
+    <link rel="stylesheet" href="styles.css?v=20261214c">
 </head>
 
 <body>
@@ -1142,44 +1142,59 @@
                 </details>
             </div>
 
-            <div class="mt-5">
-                <h3 class="subsection-title">Robots</h3>
-                <div class="robot-grid robot-grid-2 mt-30">
-                    <div class="robot-card">
-                        <h3>LIMO</h3>
-                        <p class="small-text" data-i18n="robot_limo">실내·보행자 환경용 모바일 로봇. 동적 장애물 회피 실험 플랫폼.</p>
-                        <div class="robot-media">
-                            <div class="robot-visual">
-                                <img src="images/robots/unnamed.png" alt="LIMO">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="robot-card">
-                        <h3>NERO</h3>
-                        <p class="small-text" data-i18n="robot_nero">7자유도 매니퓰레이터. 로봇 조작·학습 실험 플랫폼.</p>
-                        <div class="robot-media">
-                            <div class="robot-visual robot-visual-contain">
-                                <img src="images/robots/nero.png" alt="NERO 7-DOF manipulator">
-                            </div>
-                        </div>
-                    </div>
+            <section class="mt-5" aria-labelledby="equipment-title">
+                <h3 class="subsection-title" id="equipment-title">Robots &amp; Equipment</h3>
+                <div class="robot-grid">
+                    <article class="robot-card">
+                        <a class="gallery-link" href="images/robots/unnamed.png" aria-haspopup="dialog">
+                            <img src="images/robots/limo-pro.jpg" alt="LIMO" loading="lazy">
+                        </a>
+                        <h4>LIMO</h4>
+                        <p class="small-text" data-i18n="robot_limo">보행자가 있는 실내에서 장애물 회피를 실험하는 이동 로봇.</p>
+                    </article>
+                    <article class="robot-card">
+                        <a class="gallery-link" href="images/robots/scout-mini-rd-kit.jpg" aria-haspopup="dialog">
+                            <img src="images/robots/scout-mini-rd-kit.jpg" alt="AgileX Scout Mini R&amp;D Kit" loading="lazy">
+                        </a>
+                        <h4>Scout Mini R&amp;D Kit</h4>
+                        <p class="small-text" data-i18n="robot_scout">위치 추정과 지도 작성(SLAM), 자율주행을 실험하는 이동 로봇.</p>
+                    </article>
+                    <article class="robot-card">
+                        <a class="gallery-link" href="images/robots/nero.png" aria-haspopup="dialog">
+                            <img src="images/robots/nero.png" alt="NERO 7-DOF manipulator" loading="lazy">
+                        </a>
+                        <h4>NERO</h4>
+                        <p class="small-text" data-i18n="robot_nero">로봇 조작과 학습 실험을 위한 7자유도 로봇 팔.</p>
+                    </article>
+                    <article class="robot-card">
+                        <a class="gallery-link" href="images/robots/halo_s13.png" aria-haspopup="dialog">
+                            <img src="images/robots/halo_s13.png" alt="XEROmotion HALO s13" loading="lazy">
+                        </a>
+                        <h4>HALO s13</h4>
+                        <p class="small-text" data-i18n="equip_mocap">로봇의 위치와 자세를 정밀하게 측정하는 XEROmotion 광학식 모션 캡처 카메라.</p>
+                    </article>
+                    <article class="robot-card">
+                        <a class="gallery-link" href="images/robots/livox-lidar.png" aria-haspopup="dialog">
+                            <img src="images/robots/livox-lidar.png" alt="Livox LiDAR (Mid-360S example)" loading="lazy">
+                        </a>
+                        <h4>Livox LiDAR</h4>
+                        <p class="small-text" data-i18n="equip_livox">주변 물체까지의 거리를 측정해 3차원 점군을 생성하는 라이다 센서.</p>
+                    </article>
+                    <article class="robot-card">
+                        <a class="gallery-link" href="images/robots/rtx-5090.webp" aria-haspopup="dialog">
+                            <img src="images/robots/rtx-5090.webp" alt="NVIDIA GeForce RTX 5090 GPU" loading="lazy">
+                        </a>
+                        <h4 data-i18n="equip_server_title">RTX 5090 서버</h4>
+                        <p class="small-text" data-i18n="equip_server">딥러닝 모델 학습과 시뮬레이션을 위한 NVIDIA GeForce RTX 5090 기반 GPU 서버.</p>
+                    </article>
                 </div>
-            </div>
-
-            <div class="mt-5">
-                <h3 class="subsection-title">Equipment</h3>
-                <div class="robot-grid mt-30">
-                    <div class="robot-card">
-                        <h3>HALO s13</h3>
-                        <p class="small-text" data-i18n="equip_mocap">XEROmotion 광학식 모션캡쳐 카메라. 로봇 위치·자세 정밀 측정 및 실험 검증 플랫폼.</p>
-                        <div class="robot-media">
-                            <div class="robot-visual robot-visual-contain">
-                                <img src="images/robots/halo_s13.png" alt="XEROmotion HALO s13 motion capture camera">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                <p class="equipment-credits small-text">
+                    <span data-i18n="equip_images">제품 예시 이미지</span>
+                    <a href="https://global.agilex.ai/products/scout-mini-r-d-kit" target="_blank" rel="noopener">AgileX</a>
+                    · <a href="https://www.livoxtech.com/" target="_blank" rel="noopener">Livox</a>
+                    · <a href="https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/" target="_blank" rel="noopener">NVIDIA</a>
+                </p>
+            </section>
         </div>
     </section>
 
@@ -1713,7 +1728,7 @@
                 <div class="underline"></div>
             </div>
             <p class="author-legend"><span class="pub-role first" data-i18n="role_first">주저자</span> <span class="pub-role equal" data-i18n="role_equal">공동1저자</span> <span class="pub-role co" data-i18n="role_co">공저자</span> <span class="author-corr"><strong>*</strong> : <span data-i18n="role_corr">교신저자</span></span></p>
-            <p class="update-note">Last updated: 2026. 12. 10.</p>
+            <p class="update-note">Last updated: 2026. 12. 15.</p>
 
             <div class="pub-preprints">
                 <h3 class="pub-year status-revision">Under Revision</h3>
@@ -2531,9 +2546,14 @@
         "r6_card": `Nonlinear MPC with obstacle constraints steers autonomous ships through narrow canals and nearshore waters. Full-scale ASV and cruise-boat field tests, together with the Pohang Canal multimodal dataset, close the perception–planning–control loop.`,
         "r7_card": `Bearing-based formation tracking keeps multiple vehicles in a relative formation while they move. Output regulation and control barrier functions hold the formation and avoid obstacles under disturbance.`,
         "to_be_updated": `To be updated`,
-        "robot_limo": `Indoor / pedestrian mobile robot for dynamic obstacle avoidance experiments.`,
-        "robot_nero": `7-DOF manipulator. Platform for robot manipulation and learning experiments.`,
-        "equip_mocap": `XEROmotion optical motion capture camera. Platform for precise robot pose measurement and experimental validation.`,
+        "robot_limo": `Mobile robot for testing obstacle avoidance around pedestrians indoors.`,
+        "robot_scout": `Mobile robot for simultaneous localization and mapping (SLAM) and autonomous navigation.`,
+        "robot_nero": `Seven-axis robotic arm for manipulation and robot learning experiments.`,
+        "equip_mocap": `XEROmotion optical motion capture camera for precise robot position and orientation measurements.`,
+        "equip_livox": `LiDAR sensor that measures distances to surrounding objects to generate 3D point clouds.`,
+        "equip_server_title": `RTX 5090 Server`,
+        "equip_server": `GPU server with an NVIDIA GeForce RTX 5090 for deep learning and simulation.`,
+        "equip_images": `Representative product images`,
         "email_tba": `Email to be added`,
         "news_view_all": `View all`,
         "research_slides": `Slides`,

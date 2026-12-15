@@ -795,7 +795,6 @@ html[data-lang="ko"] .univ-lockup {
 }
 
 .research-card h3,
-.robot-card h3,
 .lecture-card h3 {
   font-family: Roboto, sans-serif;
   font-size: 1.15rem;
@@ -1739,72 +1738,61 @@ a.project-page:hover {
 }
 
 .robot-grid {
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.robot-grid-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.robot-card {
+  padding: 16px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-.robot-grid-2 .robot-media {
-  grid-template-columns: 1fr;
-}
-
-.robot-grid-2 .robot-visual,
-.robot-grid-2 .robot-visual-contain {
-  aspect-ratio: 4 / 3;
-  max-width: none;
-}
-
-.robot-media {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 16px;
-}
-
-.robot-visual {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
+.robot-card .gallery-link {
+  height: clamp(128px, 13vw, 152px);
   overflow: hidden;
-  background:
-    radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--secondary-color) 20%, transparent), transparent 40%),
-    var(--photo-to);
-  color: var(--secondary-color);
+  border-radius: 10px;
+  background: #fff;
 }
 
-.robot-visual img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.robot-visual-contain {
-  aspect-ratio: 1;
-  max-width: 300px;
-  background: linear-gradient(160deg, #f5f6fa, #edecf7);
-}
-
-.robot-visual-contain img {
-  position: absolute;
-  inset: 0;
+.robot-card img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  padding: 14px;
+  transition: transform var(--transition);
 }
 
-.robot-visual .icon {
-  width: 64px;
-  height: 40px;
-  vertical-align: top;
+.lightbox img[src*="/images/robots/"] {
+  background: #fff;
 }
 
-.robot-media .video-embed {
-  margin: 0;
+.robot-card h4 {
+  margin: 12px 0 5px;
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
+.robot-card .small-text {
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.equipment-credits {
+  margin-top: 12px;
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+.equipment-credits span {
+  margin-right: 6px;
+}
+
+.equipment-credits a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.equipment-credits a:hover {
+  color: var(--primary-color);
 }
 
 .profile-wrap {
@@ -3451,7 +3439,6 @@ html[data-theme="dark"] .footer-sail-mark {
   .research-grid,
   .details-grid,
   .profile-wrap,
-  .robot-grid,
   .news-item,
   .bento-grid,
   .project-grid {
@@ -3526,7 +3513,7 @@ html[data-theme="dark"] .footer-sail-mark {
   .video-stack { grid-template-columns: 1fr; }
   .video-stack:has(> :only-child) > *,
   .video-stack > :last-child:nth-child(odd) { max-width: 100%; }
-  .robot-media { grid-template-columns: 1fr; }
+  .robot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .gallery-grid { grid-template-columns: 1fr; }
   .gallery-pair { display: block; }
   .gallery-pair > .gallery-group { display: block; }
@@ -3543,6 +3530,17 @@ html[data-theme="dark"] .footer-sail-mark {
 }
 
 @media (max-width: 600px) {
+  .robot-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .robot-card {
+    display: grid;
+    grid-template-columns: clamp(78px, 24vw, 116px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 4px 14px;
+    padding: 12px;
+  }
+  .robot-card .gallery-link { grid-row: span 2; height: auto; aspect-ratio: 1; align-self: center; }
+  .robot-card h4 { margin: 0; font-size: 1rem; }
+  .equipment-credits { text-align: center; text-wrap: balance; }
   .banner-content { flex-direction: column; gap: 12px; padding: 18px 12px; }
   .banner-content-header { flex-wrap: wrap; gap: 6px 10px; }
   .banner-title { text-align: center; }
