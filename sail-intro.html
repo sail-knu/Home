@@ -466,9 +466,24 @@ try { if (localStorage.getItem("sail-theme") === "light") document.documentEleme
   .roster-compact .role,
   .roster-compact .since,
   .roster-compact .topic { margin: 0; white-space: nowrap; }
+  @media (min-width: 1260px) {
+    .roster-compact { grid-template-columns: 1fr 1fr; }
+    .roster-compact .topic { flex: 1 1 0; min-width: 0; white-space: normal; word-break: keep-all; }
+  }
   .people-page .person { padding: 12px 14px; }
   .people-page .logo-well { height: 56px; }
   .people-page .person p { font-size: 13px; }
+  @media screen and (max-width: 1259px) {
+    .slide-inner.people-page { overflow-y: auto; justify-content: flex-start; }
+  }
+  @media screen and (min-width: 1260px) and (min-height: 761px) and (max-height: 860px) {
+    .slide-inner.people-page { gap: 14px; padding-top: 28px; }
+    .people-page h2 { font-size: 28px; margin: 4px 0 8px; }
+    .roster-compact { gap: 8px; }
+    .roster-compact article { padding: 7px 14px; }
+    .roster-compact img, .roster-compact .ph { width: 48px; height: 48px; flex-basis: 48px; }
+    .people-page .person { padding: 8px 14px; }
+  }
   .gear { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 8px; }
   .gear article { border: 1px solid var(--line); border-radius: 16px; background: #070707; padding: 16px 16px 22px; }
   .gear-photo { height: 280px; display: flex; align-items: center; justify-content: center; background: #111; border-radius: 12px; }
@@ -1105,6 +1120,12 @@ try { if (localStorage.getItem("sail-theme") === "light") document.documentEleme
           <p class="role">학부연구생 · 석사 입학예정</p>
           <p class="since">2026.10–</p>
         </article>
+        <article>
+          <img src="images/members/psj.jpg" alt="박성준">
+          <h3>박성준<span>Seongjun Park</span></h3>
+          <p class="role">학부연구생</p>
+          <p class="since">2026.12–</p>
+        </article>
       </div>
       </div>
       <div>
@@ -1186,6 +1207,7 @@ try { if (localStorage.getItem("sail-theme") === "light") document.documentEleme
             <li><b>우민지 · 2026.09</b>멀티모달 MPPI</li>
             <li><b>이선우 · 2026.10</b>학부연구생</li>
             <li><b>양시현 · 2026.10</b>학부연구생</li>
+            <li><b>박성준 · 2026.12</b>학부연구생</li>
           </ul>
         </article>
       </div>

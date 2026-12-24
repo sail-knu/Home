@@ -106,6 +106,7 @@
       "#member-yu": "#members",
       "#member-woo": "#members",
       "#member-lee": "#members",
+      "#member-park": "#members",
       "#member-yang": "#members",
       "#member-kwak": "#members",
       "#lecture-future": "#lecture",
